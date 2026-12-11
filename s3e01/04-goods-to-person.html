@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ops, Worked Out · Goods-to-Person Station</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #F4F5F7;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      color: #1F2933;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Compact Control Panel Top-Left (~222px, 25% reduced HUD) */
+    #control-panel {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 20;
+      width: 222px;
+      max-width: calc(100vw - 24px);
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #D5D9DE;
+      border-radius: 8px;
+      padding: 8px 10px;
+      box-shadow: 0 3px 12px rgba(31, 41, 51, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #E6E8EB;
+      padding-bottom: 5px;
+      gap: 6px;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #1F2933;
+      letter-spacing: -0.01em;
+    }
+
+    .cycle-badge {
+      font-size: 10px;
+      font-weight: 600;
+      color: #3C4855;
+      background: #F4F5F7;
+      border: 1px solid #D5D9DE;
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .counters-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    .counter-card {
+      background: #F4F5F7;
+      border: 1px solid #E2E6EA;
+      border-radius: 6px;
+      padding: 4px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .counter-label {
+      font-size: 10px;
+      color: #52606D;
+      font-weight: 500;
+    }
+
+    .counter-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1F2933;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 4px;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      color: #1F2933;
+      background: #FFFFFF;
+      border: 1px solid #C9CED3;
+      border-radius: 6px;
+      padding: 4.5px 6px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      flex: 1;
+      text-align: center;
+    }
+
+    button:hover {
+      background: #F4F5F7;
+      border-color: #8A939C;
+    }
+
+    button.active {
+      background: #1F2933;
+      color: #FFFFFF;
+      border-color: #1F2933;
+    }
+
+    button.compare-active {
+      background: #F07C1B;
+      color: #FFFFFF;
+      border-color: #D4670E;
+    }
+
+    .speed-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .speed-label {
+      font-size: 11px;
+      color: #52606D;
+      font-weight: 600;
+      margin-right: 2px;
+    }
+
+    .speed-row button {
+      padding: 3.5px 5px;
+      font-size: 10.5px;
+    }
+
+    /* 3D Projected Labels */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    .part-label {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform: translate(-50%, -50%);
+      background: rgba(255, 255, 255, 0.94);
+      color: #1F2933;
+      border: 1px solid #C9CED3;
+      border-radius: 5px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 2px 5px rgba(31, 41, 51, 0.08);
+    }
+
+    .part-label.compare-tag {
+      border-color: #F07C1B;
+      background: rgba(255, 247, 237, 0.96);
+      color: #9A4400;
+    }
+
+    /* Bottom-Left Navigation Tips */
+    #nav-tips {
+      position: fixed;
+      bottom: 10px;
+      left: 12px;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #D5D9DE;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 10.5px;
+      color: #52606D;
+      box-shadow: 0 2px 6px rgba(31, 41, 51, 0.05);
+    }
+
+    /* Bottom-Right Compact Footer */
+    #footer {
+      position: fixed;
+      bottom: 10px;
+      right: 12px;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #D5D9DE;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: #3C4855;
+      box-shadow: 0 2px 6px rgba(31, 41, 51, 0.05);
+    }
+
+    @media (max-width: 640px) {
+      #nav-tips {
+        display: none;
+      }
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
+
+  <div id="control-panel">
+    <div class="panel-header">
+      <span class="panel-title">Goods-to-Person</span>
+      <span class="cycle-badge" id="time-badge">00.0s / 12s</span>
+    </div>
+
+    <div class="counters-grid">
+      <div class="counter-card">
+        <span class="counter-label">Lines picked</span>
+        <span id="cnt-lines" class="counter-val">0</span>
+      </div>
+      <div class="counter-card">
+        <span class="counter-label">Order totes</span>
+        <span id="cnt-totes" class="counter-val">0</span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-play" class="active">Pause</button>
+      <button id="btn-step">Step</button>
+      <button id="btn-reset-view">Reset view</button>
+    </div>
+
+    <div class="speed-row">
+      <span class="speed-label">Speed</span>
+      <button class="btn-speed" data-speed="0.5">0.5x</button>
+      <button class="btn-speed active" data-speed="1">1x</button>
+      <button class="btn-speed" data-speed="2">2x</button>
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-labels" class="active">Labels</button>
+      <button id="btn-compare">Compare</button>
+    </div>
+  </div>
+
+  <div id="nav-tips">Left-drag: Orbit &middot; Right-drag: Pan &middot; Scroll: Zoom</div>
+  <div id="footer">Ops, Worked Out &middot; S3E01 Automated warehouse overview &middot; Synthetic DC-2 data</div>
+
+  <script type="module">
+    /**
+     * OPS, WORKED OUT — Model 4: Goods-to-Person Picking Station (No Shadows)
+     * Scale: 1 unit = 1 metre, Y is up.
+     *
+     * KEY DIMENSIONS:
+     * - Workstation footprint: 2.40 m wide (X: -1.20 to +1.20), Z: -0.60 to +0.55, overhead gantry at Y = 2.15 m
+     * - Buffer conveyor loop: belt top Y = 0.90 m, width 0.60 m:
+     *     * West infeed leg from buffer: X = -1.80 m, Z = -7.00 to -1.45 m
+     *     * Station queue leg behind workstation: Z = -1.45 m, X = -1.80 to +1.80 m (holds 2 queued source cartons, gapped)
+     *     * East return leg back to buffer: X = +1.80 m, Z = -1.45 to -7.00 m
+     * - Presentation transfer spur: X = -0.35 m, Z = -1.45 to +0.15 m; presentation cradle tilts 10 deg toward +Z at Y = 0.95 m
+     * - Pick light: overhead green bar at (-0.35, 1.90, +0.20); Pick screen: (+0.16, 1.48, +0.18) with CanvasTexture (qty + icon)
+     * - Order tote position: X = +0.68 m, Z = +0.15 m, roller top Y = 0.85 m; tote size 0.60 x 0.40 x 0.30 m (#7D8894, open top)
+     * - Empty tote staging spur: X = +0.68 m, Z = -0.90 to +0.15 m (clear of buffer loop at Z = -1.45 m)
+     * - Takeaway conveyor to packing: Z = +0.15 m, X = +0.35 to +6.50 m, belt top Y = 0.85 m, width 0.56 m
+     * - Operator platform & anti-fatigue mat: X: -1.20 to +1.20, Z: +0.58 to +1.68, height 0.12 m (no person)
+     * - Compare toggle aisle: X = -5.50 m, Z = +1.00 to -29.00 m (30.0 m dashed walk path + far pick-face rack)
+     * - Animation: 12.0 s per pick line, 36.0 s super-loop (every 3rd cycle completes an order tote)
+     */
+
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // -------------------------------------------------------------------------
+    // 1. SCENE, RENDERER, CAMERA & LIGHTING (NO SHADOWS)
+    // -------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xF4F5F7);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = false;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const DEFAULT_CAM_POS = new THREE.Vector3(3.8, 3.6, 5.2);
+    const DEFAULT_CAM_TARGET = new THREE.Vector3(0.2, 1.0, -0.5);
+
+    const COMPARE_CAM_POS = new THREE.Vector3(10.5, 15.5, 12.5);
+    const COMPARE_CAM_TARGET = new THREE.Vector3(-2.5, 0.8, -11.0);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 260);
+    camera.position.copy(DEFAULT_CAM_POS);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.minDistance = 2.4;
+    controls.maxDistance = 68.0;
+    controls.target.copy(DEFAULT_CAM_TARGET);
+    controls.update();
+
+    const hemiLight = new THREE.HemisphereLight(0xFFFFFF, 0xE6E8EB, 1.2);
+    hemiLight.position.set(0, 50, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xFFFFFF, 2.0);
+    dirLight.position.set(-10, 18, 14);
+    scene.add(dirLight);
+
+    // -------------------------------------------------------------------------
+    // 2. SHARED PALETTE MATERIALS
+    // -------------------------------------------------------------------------
+    const MAT = {
+      frame: new THREE.MeshStandardMaterial({ color: 0xC9CED3, roughness: 0.68, metalness: 0.12 }),
+      steel: new THREE.MeshStandardMaterial({ color: 0x8A939C, roughness: 0.62, metalness: 0.25 }),
+      belt: new THREE.MeshStandardMaterial({ color: 0x3C4855, roughness: 0.80, metalness: 0.05 }),
+      beltSlat: new THREE.MeshStandardMaterial({ color: 0x4E5B69, roughness: 0.78, metalness: 0.06 }),
+      roller: new THREE.MeshStandardMaterial({ color: 0xB8BEC5, roughness: 0.58, metalness: 0.22 }),
+      orange: new THREE.MeshStandardMaterial({ color: 0xF07C1B, roughness: 0.65, metalness: 0.08 }),
+      rackBlue: new THREE.MeshStandardMaterial({ color: 0x3B82F6, roughness: 0.65, metalness: 0.15 }),
+      rackOrange: new THREE.MeshStandardMaterial({ color: 0xF59E0B, roughness: 0.65, metalness: 0.10 }),
+      cartonA: new THREE.MeshStandardMaterial({ color: 0xC9A27A, roughness: 0.80, metalness: 0.02 }),
+      cartonB: new THREE.MeshStandardMaterial({ color: 0xB58A5F, roughness: 0.80, metalness: 0.02 }),
+      cartonInner: new THREE.MeshStandardMaterial({ color: 0xA67B52, roughness: 0.85, metalness: 0.02 }),
+      tote: new THREE.MeshStandardMaterial({ color: 0x7D8894, roughness: 0.70, metalness: 0.06 }),
+      toteRim: new THREE.MeshStandardMaterial({ color: 0x67727E, roughness: 0.68, metalness: 0.08 }),
+      matDark: new THREE.MeshStandardMaterial({ color: 0x2F3740, roughness: 0.88, metalness: 0.02 }),
+      bezel: new THREE.MeshStandardMaterial({ color: 0x2C343D, roughness: 0.70, metalness: 0.12 }),
+      // Item colours inside source cartons
+      itemBlue: new THREE.MeshStandardMaterial({ color: 0x3B82F6, roughness: 0.65, metalness: 0.05 }),
+      itemOrange: new THREE.MeshStandardMaterial({ color: 0xF07C1B, roughness: 0.65, metalness: 0.05 }),
+      itemGreen: new THREE.MeshStandardMaterial({ color: 0x1FB37A, roughness: 0.65, metalness: 0.05 }),
+      // Status / Pick lights
+      pickLight: new THREE.MeshStandardMaterial({ color: 0x1FB37A, emissive: 0x1FB37A, emissiveIntensity: 0.05, roughness: 0.45 }),
+      toteBtnLight: new THREE.MeshStandardMaterial({ color: 0x1FB37A, emissive: 0x1FB37A, emissiveIntensity: 0.05, roughness: 0.45 }),
+      stopRed: new THREE.MeshStandardMaterial({ color: 0xE5484D, roughness: 0.55, metalness: 0.05 }),
+      compareDot: new THREE.MeshStandardMaterial({ color: 0xF07C1B, emissive: 0xF07C1B, emissiveIntensity: 0.45, roughness: 0.5 }),
+    };
+
+    function addBox(w, h, d, x, y, z, mat, parent = scene) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      parent.add(m);
+      return m;
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. FLOOR & 1m GRID
+    // -------------------------------------------------------------------------
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(220, 220),
+      new THREE.MeshStandardMaterial({ color: 0xE6E8EB, roughness: 0.85, metalness: 0.0 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(220, 220, 0xD5D9DE, 0xD5D9DE);
+    grid.position.y = 0.002;
+    scene.add(grid);
+
+    // -------------------------------------------------------------------------
+    // 4. BUFFER CONVEYOR LOOP (BELT TOP Y = 0.90m, WIDTH 0.60m)
+    // -------------------------------------------------------------------------
+    const LOOP_Y = 0.90;
+    const LOOP_W = 0.60;
+    const LOOP_X_WEST = -1.80;
+    const LOOP_X_EAST = 1.80;
+    const LOOP_Z_QUEUE = -1.45;
+    const LOOP_Z_BACK = -7.00;
+
+    const beltSlatGroups = [];
+
+    function buildStraightBelt(x1, z1, x2, z2, yTop, width, dirSign) {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      const cx = (x1 + x2) / 2;
+      const cz = (z1 + z2) / 2;
+      const isX = Math.abs(dx) >= Math.abs(dz);
+
+      // Belt & side rails
+      if (isX) {
+        addBox(len, 0.08, width, cx, yTop - 0.04, cz, MAT.belt);
+        addBox(len, 0.13, 0.045, cx, yTop - 0.05, cz - width / 2 - 0.022, MAT.frame);
+        addBox(len, 0.13, 0.045, cx, yTop - 0.05, cz + width / 2 + 0.022, MAT.frame);
+      } else {
+        addBox(width, 0.08, len, cx, yTop - 0.04, cz, MAT.belt);
+        addBox(0.045, 0.13, len, cx - width / 2 - 0.022, yTop - 0.05, cz, MAT.frame);
+        addBox(0.045, 0.13, len, cx + width / 2 + 0.022, yTop - 0.05, cz, MAT.frame);
+      }
+
+      // Support legs every ~1.6 m
+      const legSteps = Math.max(2, Math.round(len / 1.6));
+      for (let i = 0; i <= legSteps; i++) {
+        const f = i / legSteps;
+        const lx = x1 + dx * f;
+        const lz = z1 + dz * f;
+        const legH = yTop - 0.10;
+        if (isX) {
+          addBox(0.06, legH, 0.06, lx, legH / 2, cz - width / 2, MAT.steel);
+          addBox(0.06, legH, 0.06, lx, legH / 2, cz + width / 2, MAT.steel);
+          addBox(0.05, 0.05, width, lx, 0.18, cz, MAT.steel);
+        } else {
+          addBox(0.06, legH, 0.06, cx - width / 2, legH / 2, lz, MAT.steel);
+          addBox(0.06, legH, 0.06, cx + width / 2, legH / 2, lz, MAT.steel);
+          addBox(width, 0.05, 0.05, cx, 0.18, lz, MAT.steel);
+        }
+      }
+
+      // Instanced moving belt slats
+      const slatCount = Math.max(8, Math.floor(len / 0.28));
+      const slatGeo = isX
+        ? new THREE.BoxGeometry(0.028, 0.008, width - 0.04)
+        : new THREE.BoxGeometry(width - 0.04, 0.008, 0.028);
+      const slats = new THREE.InstancedMesh(slatGeo, MAT.beltSlat, slatCount);
+      scene.add(slats);
+      beltSlatGroups.push({ slats, x1, z1, x2, z2, yTop, isX, len, slatCount, dirSign });
+    }
+
+    function buildCornerTransfer(cx, cz, yTop, size) {
+      addBox(size + 0.08, 0.12, size + 0.08, cx, yTop - 0.06, cz, MAT.frame);
+      addBox(size, 0.08, size, cx, yTop - 0.04, cz, MAT.belt);
+      for (let r = -size / 2 + 0.08; r <= size / 2 - 0.08; r += 0.14) {
+        addBox(size - 0.06, 0.018, 0.032, cx, yTop - 0.002, cz + r, MAT.roller);
+      }
+    }
+
+    function buildConveyorLoop() {
+      // West infeed leg from buffer (+Z direction)
+      buildStraightBelt(LOOP_X_WEST, LOOP_Z_BACK, LOOP_X_WEST, LOOP_Z_QUEUE - 0.30, LOOP_Y, LOOP_W, 1);
+      // Station queue leg behind workstation (+X direction)
+      buildStraightBelt(LOOP_X_WEST + 0.30, LOOP_Z_QUEUE, LOOP_X_EAST - 0.30, LOOP_Z_QUEUE, LOOP_Y, LOOP_W, 1);
+      // East return leg back to buffer (-Z direction)
+      buildStraightBelt(LOOP_X_EAST, LOOP_Z_QUEUE - 0.30, LOOP_X_EAST, LOOP_Z_BACK, LOOP_Y, LOOP_W, -1);
+
+      // Corner transfers
+      buildCornerTransfer(LOOP_X_WEST, LOOP_Z_QUEUE, LOOP_Y, LOOP_W);
+      buildCornerTransfer(LOOP_X_EAST, LOOP_Z_QUEUE, LOOP_Y, LOOP_W);
+
+      // Short powered roller transfer spur from Queue (Z = -1.45) to Presentation Point (Z = +0.15) at X = -0.35
+      const spurX = -0.35;
+      const spurLen = 1.02;
+      const spurZMid = -0.66;
+      addBox(0.045, 0.12, spurLen, spurX - 0.33, LOOP_Y - 0.05, spurZMid, MAT.frame);
+      addBox(0.045, 0.12, spurLen, spurX + 0.33, LOOP_Y - 0.05, spurZMid, MAT.frame);
+      for (let rz = -1.10; rz <= -0.22; rz += 0.12) {
+        addBox(0.60, 0.04, 0.04, spurX, LOOP_Y - 0.02, rz, MAT.roller);
+      }
+    }
+    buildConveyorLoop();
+
+    // -------------------------------------------------------------------------
+    // 5. WORKSTATION (2.4m WIDE), TILTED PRESENTATION CRADLE, PICK LIGHT & SCREEN
+    // -------------------------------------------------------------------------
+    const PRES_X = -0.35;
+    const PRES_Z = 0.15;
+    const PRES_Y = 0.95;
+
+    const TOTE_X = 0.68;
+    const TOTE_Z = 0.15;
+    const TOTE_CONV_Y = 0.85;
+
+    const cradlePivot = new THREE.Group();
+    let pickScreenCanvas, pickScreenCtx, pickScreenTex;
+
+    function buildWorkstation() {
+      // Main 2.40 m wide workstation frame (X: -1.20 to +1.20, Z: -0.40 to +0.52)
+      // Side uprights & top overhead gantry (Y = 2.15 m)
+      [-1.18, 1.18].forEach((ux) => {
+        addBox(0.08, 2.15, 0.08, ux, 1.075, -0.36, MAT.frame);
+        addBox(0.08, 0.92, 0.08, ux, 0.46, 0.46, MAT.frame);
+        addBox(0.06, 0.06, 0.82, ux, 0.86, 0.05, MAT.frame);
+        addBox(0.06, 0.06, 0.82, ux, 0.16, 0.05, MAT.steel);
+      });
+      // Front & rear lower crossbeams
+      addBox(2.40, 0.08, 0.08, 0, 0.80, 0.46, MAT.frame);
+      addBox(2.40, 0.06, 0.06, 0, 0.16, -0.36, MAT.steel);
+      // Light grey side enclosure panels
+      addBox(0.04, 0.72, 0.80, -1.18, 0.50, 0.05, MAT.frame);
+      // Overhead gantry beam & canopy arms
+      addBox(2.44, 0.10, 0.10, 0, 2.15, -0.36, MAT.frame);
+      [-1.18, 1.18].forEach((ux) => {
+        addBox(0.06, 0.06, 0.68, ux, 2.12, -0.02, MAT.frame);
+      });
+      addBox(2.42, 0.07, 0.07, 0, 2.12, 0.28, MAT.frame);
+
+      // Emergency stop button on front-left corner
+      addBox(0.10, 0.10, 0.08, -1.06, 0.86, 0.50, MAT.orange);
+      const estop = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 14), MAT.stopRed);
+      estop.rotation.x = Math.PI / 2;
+      estop.position.set(-1.06, 0.86, 0.55);
+      scene.add(estop);
+
+      // --- PRESENTATION POINT CRADLE (tilts 10 deg toward +Z operator) ---
+      cradlePivot.position.set(PRES_X, PRES_Y, PRES_Z);
+      scene.add(cradlePivot);
+      // Cradle frame & powered rollers
+      addBox(0.72, 0.07, 0.54, 0, -0.035, 0, MAT.frame, cradlePivot);
+      addBox(0.74, 0.04, 0.035, 0, 0.015, 0.27, MAT.orange, cradlePivot); // front carton stop lip
+      for (let rz = -0.20; rz <= 0.20; rz += 0.10) {
+        addBox(0.64, 0.036, 0.036, 0, -0.016, rz, MAT.roller, cradlePivot);
+      }
+      // Support pedestal under cradle
+      addBox(0.18, 0.86, 0.18, PRES_X, 0.43, PRES_Z, MAT.steel);
+
+      // --- PICK LIGHT ABOVE PRESENTATION POINT ---
+      const lightHousing = new THREE.Group();
+      lightHousing.position.set(PRES_X, 1.94, 0.22);
+      addBox(0.56, 0.08, 0.12, 0, 0, 0, MAT.bezel, lightHousing);
+      addBox(0.48, 0.035, 0.07, 0, -0.045, 0.01, MAT.pickLight, lightHousing);
+      // Mounting bracket to overhead bar
+      addBox(0.04, 0.18, 0.04, -0.18, 0.11, 0.04, MAT.steel, lightHousing);
+      addBox(0.04, 0.18, 0.04,  0.18, 0.11, 0.04, MAT.steel, lightHousing);
+      scene.add(lightHousing);
+
+      // --- PICK SCREEN BESIDE PRESENTATION POINT (QTY + GENERIC ITEM ICON) ---
+      pickScreenCanvas = document.createElement('canvas');
+      pickScreenCanvas.width = 256;
+      pickScreenCanvas.height = 176;
+      pickScreenCtx = pickScreenCanvas.getContext('2d');
+      pickScreenTex = new THREE.CanvasTexture(pickScreenCanvas);
+      pickScreenTex.colorSpace = THREE.SRGBColorSpace;
+
+      const screenGroup = new THREE.Group();
+      screenGroup.position.set(0.16, 1.48, 0.18);
+      screenGroup.rotation.y = -0.16;
+      screenGroup.rotation.x = -0.12;
+      addBox(0.46, 0.34, 0.04, 0, 0, 0, MAT.bezel, screenGroup);
+      const faceMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.41, 0.29),
+        new THREE.MeshBasicMaterial({ map: pickScreenTex })
+      );
+      faceMesh.position.z = 0.022;
+      screenGroup.add(faceMesh);
+      // Mounting post to rear gantry
+      addBox(0.04, 0.62, 0.04, 0.16, 1.82, -0.34, MAT.steel);
+      addBox(0.04, 0.04, 0.54, 0.16, 1.48, -0.08, MAT.steel);
+      scene.add(screenGroup);
+
+      // --- ORDER TOTE CONVEYOR, PICK-TO-LIGHT BUTTON, STAGING SPUR & TAKEAWAY ---
+      // Takeaway conveyor from Order Tote (+0.68, +0.15) heading East (+X) to Packing (X = +6.50)
+      buildStraightBelt(0.32, TOTE_Z, 6.50, TOTE_Z, TOTE_CONV_Y, 0.54, 1);
+
+      // Short empty tote staging spur behind Order Tote (Z = -0.92 to -0.16, completely clear of loop at Z = -1.45)
+      const stageLen = 0.78;
+      const stageZMid = -0.54;
+      addBox(0.045, 0.11, stageLen, TOTE_X - 0.33, TOTE_CONV_Y - 0.05, stageZMid, MAT.frame);
+      addBox(0.045, 0.11, stageLen, TOTE_X + 0.33, TOTE_CONV_Y - 0.05, stageZMid, MAT.frame);
+      for (let rz = -0.88; rz <= -0.20; rz += 0.11) {
+        addBox(0.60, 0.036, 0.036, TOTE_X, TOTE_CONV_Y - 0.018, rz, MAT.roller);
+      }
+      addBox(0.06, TOTE_CONV_Y - 0.08, 0.06, TOTE_X - 0.32, (TOTE_CONV_Y - 0.08) / 2, -0.88, MAT.steel);
+      addBox(0.06, TOTE_CONV_Y - 0.08, 0.06, TOTE_X + 0.32, (TOTE_CONV_Y - 0.08) / 2, -0.88, MAT.steel);
+
+      // Pick-to-light button on front of Order Tote position
+      addBox(0.24, 0.07, 0.06, TOTE_X, 0.84, 0.51, MAT.bezel);
+      addBox(0.11, 0.042, 0.03, TOTE_X, 0.84, 0.545, MAT.toteBtnLight);
+
+      // --- OPERATOR POSITION: HEIGHT-ADJUSTABLE PLATFORM EDGE & ANTI-FATIGUE MAT ---
+      addBox(2.40, 0.12, 1.08, 0, 0.06, 1.12, MAT.frame);
+      addBox(2.42, 0.03, 0.05, 0, 0.11, 1.66, MAT.orange); // front step safety edge
+      addBox(2.42, 0.03, 0.05, 0, 0.11, 0.58, MAT.steel);
+      // Dark grey anti-fatigue floor mat
+      addBox(1.85, 0.025, 0.68, 0.05, 0.132, 1.08, MAT.matDark);
+    }
+    buildWorkstation();
+
+    // Helper to redraw the Pick Screen (ONLY large quantity number + plain generic shape icon)
+    let lastScreenKey = '';
+    function drawPickScreen(qty, shapeType, active) {
+      const key = `${qty}_${shapeType}_${active}`;
+      if (key === lastScreenKey) return;
+      lastScreenKey = key;
+
+      const ctx = pickScreenCtx;
+      ctx.fillStyle = active ? '#FFFFFF' : '#E6E8EB';
+      ctx.fillRect(0, 0, 256, 176);
+
+      // Top status stripe
+      ctx.fillStyle = active ? '#1FB37A' : '#8A939C';
+      ctx.fillRect(0, 0, 256, 14);
+
+      if (!active) return;
+
+      // Large quantity number on left
+      ctx.fillStyle = '#1F2933';
+      ctx.font = 'bold 96px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(qty), 78, 98);
+
+      // Plain geometric shape of the generic item on right
+      ctx.save();
+      ctx.translate(184, 96);
+      if (shapeType === 'box') {
+        ctx.fillStyle = '#3B82F6';
+        ctx.fillRect(-34, -28, 68, 56);
+        ctx.fillStyle = '#60A5FA';
+        ctx.fillRect(-34, -28, 68, 14);
+      } else if (shapeType === 'cylinder') {
+        ctx.fillStyle = '#F07C1B';
+        ctx.fillRect(-26, -30, 52, 60);
+        ctx.beginPath();
+        ctx.ellipse(0, -30, 26, 10, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#FB923C';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(0, 30, 26, 10, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#F07C1B';
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#1FB37A';
+        ctx.beginPath();
+        ctx.roundRect(-34, -24, 68, 48, 8);
+        ctx.fill();
+        ctx.fillStyle = '#34D399';
+        ctx.fillRect(-24, -14, 48, 12);
+      }
+      ctx.restore();
+
+      pickScreenTex.needsUpdate = true;
+    }
+    drawPickScreen(3, 'box', false);
+
+    // -------------------------------------------------------------------------
+    // 6. OPEN-TOPPED SOURCE CARTONS, ORDER TOTES & PICKABLE ITEMS
+    // -------------------------------------------------------------------------
+    function createOpenCarton(w, h, d, altColor = false) {
+      const g = new THREE.Group();
+      const t = 0.018;
+      const mOut = altColor ? MAT.cartonB : MAT.cartonA;
+      // Floor
+      addBox(w, t, d, 0, t / 2, 0, MAT.cartonInner, g);
+      // 4 walls (open top)
+      addBox(w, h, t, 0, h / 2, -d / 2 + t / 2, mOut, g);
+      addBox(w, h, t, 0, h / 2,  d / 2 - t / 2, mOut, g);
+      addBox(t, h, d - 2 * t, -w / 2 + t / 2, h / 2, 0, mOut, g);
+      addBox(t, h, d - 2 * t,  w / 2 - t / 2, h / 2, 0, mOut, g);
+      return g;
+    }
+
+    function createOrderTote() {
+      const g = new THREE.Group();
+      const w = 0.60, h = 0.30, d = 0.40, t = 0.022;
+      // Floor
+      addBox(w, t, d, 0, t / 2, 0, MAT.tote, g);
+      // 4 walls
+      addBox(w, h, t, 0, h / 2, -d / 2 + t / 2, MAT.tote, g);
+      addBox(w, h, t, 0, h / 2,  d / 2 - t / 2, MAT.tote, g);
+      addBox(t, h, d - 2 * t, -w / 2 + t / 2, h / 2, 0, MAT.tote, g);
+      addBox(t, h, d - 2 * t,  w / 2 - t / 2, h / 2, 0, MAT.tote, g);
+      // Top rim
+      addBox(w + 0.02, 0.025, 0.03, 0, h, -d / 2 + 0.01, MAT.toteRim, g);
+      addBox(w + 0.02, 0.025, 0.03, 0, h,  d / 2 - 0.01, MAT.toteRim, g);
+      addBox(0.03, 0.025, d + 0.02, -w / 2 + 0.01, h, 0, MAT.toteRim, g);
+      addBox(0.03, 0.025, d + 0.02,  w / 2 - 0.01, h, 0, MAT.toteRim, g);
+      return g;
+    }
+
+    function createItemMesh(shapeType) {
+      if (shapeType === 'box') {
+        return new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.10, 0.09), MAT.itemBlue);
+      } else if (shapeType === 'cylinder') {
+        return new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.12, 14), MAT.itemOrange);
+      }
+      return new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.10), MAT.itemGreen);
+    }
+
+    // 3 pick line definitions in each 36.0 s super-loop (12.0 s per line)
+    const LINE_SPECS = [
+      { qty: 3, shape: 'box',      alt: false },
+      { qty: 2, shape: 'cylinder', alt: true  },
+      { qty: 4, shape: 'pack',     alt: false },
+    ];
+
+    // Active source carton on presentation / spur + its interior items
+    const activeSourceCarton = createOpenCarton(0.56, 0.28, 0.38, false);
+    scene.add(activeSourceCarton);
+
+    // Static background items that remain inside the source carton
+    const sourceRestItems = [];
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.09), i % 2 === 0 ? MAT.itemBlue : MAT.itemOrange);
+      m.position.set(-0.16 + i * 0.105, 0.065, -0.09);
+      activeSourceCarton.add(m);
+      sourceRestItems.push(m);
+    }
+
+    // Dynamic pickable items (9 total across the 3 lines: 3 + 2 + 4 = 9)
+    // Each item has a start offset inside the source carton and a landing slot inside the order tote
+    const pickedItems = [];
+    const toteSlots = [];
+    for (let iz = 0; iz < 3; iz++) {
+      for (let ix = 0; ix < 3; ix++) {
+        toteSlots.push(new THREE.Vector3(-0.18 + ix * 0.18, 0.085, -0.10 + iz * 0.10));
+      }
+    }
+
+    let slotIdx = 0;
+    LINE_SPECS.forEach((spec, lineIdx) => {
+      for (let k = 0; k < spec.qty; k++) {
+        const mesh = createItemMesh(spec.shape);
+        scene.add(mesh);
+        pickedItems.push({
+          mesh,
+          lineIdx,
+          k,
+          srcLocal: new THREE.Vector3(-0.16 + (k % 4) * 0.105, 0.075, 0.06),
+          toteSlot: toteSlots[slotIdx++],
+        });
+      }
+    });
+
+    // Queue cartons (2 cartons gapped behind station) + loop background cartons
+    const queueCartons = [];
+    for (let i = 0; i < 2; i++) {
+      const c = createOpenCarton(0.56, 0.28, 0.38, i % 2 === 1);
+      // Put a few coloured items inside each queued carton
+      for (let k = 0; k < 4; k++) {
+        const it = createItemMesh((i + k) % 2 === 0 ? 'cylinder' : 'box');
+        it.position.set(-0.15 + k * 0.10, 0.075, (k % 2 === 0 ? -0.06 : 0.06));
+        c.add(it);
+      }
+      scene.add(c);
+      queueCartons.push(c);
+    }
+
+    // Returning / incoming loop cartons on the West & East legs (always gapped)
+    const loopBgCartons = [];
+    for (let i = 0; i < 6; i++) {
+      const c = createOpenCarton(0.56, 0.28, 0.38, i % 2 === 0);
+      for (let k = 0; k < 3; k++) {
+        const it = createItemMesh(k === 0 ? 'box' : k === 1 ? 'cylinder' : 'pack');
+        it.position.set(-0.12 + k * 0.12, 0.075, 0);
+        c.add(it);
+      }
+      scene.add(c);
+      loopBgCartons.push({ mesh: c, leg: i < 3 ? 'west' : 'east', phase: (i % 3) / 3 });
+    }
+
+    // Order totes: active tote, incoming staged empty tote, and departing full tote
+    const activeOrderTote = createOrderTote();
+    activeOrderTote.position.set(TOTE_X, TOTE_CONV_Y, TOTE_Z);
+    scene.add(activeOrderTote);
+
+    const stagedEmptyTote = createOrderTote();
+    stagedEmptyTote.position.set(TOTE_X, TOTE_CONV_Y, -0.58);
+    scene.add(stagedEmptyTote);
+
+    const departingFullTote = createOrderTote();
+    // Fill departing tote with 9 static items so it looks full as it travels to packing
+    for (let i = 0; i < 9; i++) {
+      const it = createItemMesh(i < 3 ? 'box' : i < 5 ? 'cylinder' : 'pack');
+      it.position.copy(toteSlots[i]);
+      departingFullTote.add(it);
+    }
+    departingFullTote.visible = false;
+    scene.add(departingFullTote);
+
+    // -------------------------------------------------------------------------
+    // 7. "COMPARE" MODE: 30m DASHED MANUAL PICKER AISLE + FAR PICK FACE
+    // -------------------------------------------------------------------------
+    const compareGroup = new THREE.Group();
+    compareGroup.visible = false;
+    scene.add(compareGroup);
+
+    const COMPARE_X = -5.50;
+    const COMPARE_Z_START = 1.00;
+    const COMPARE_Z_END = -29.00; // Exactly 30.0 m long
+
+    const compareWalkerDot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), MAT.compareDot);
+    compareWalkerDot.position.set(COMPARE_X, 0.26, COMPARE_Z_START);
+    compareGroup.add(compareWalkerDot);
+
+    function buildCompareAisle() {
+      // Subtle pale aisle corridor strip
+      addBox(1.80, 0.012, 30.2, COMPARE_X, 0.008, (COMPARE_Z_START + COMPARE_Z_END) / 2,
+        new THREE.MeshStandardMaterial({ color: 0xECEFF3, roughness: 0.88, metalness: 0.0 }), compareGroup);
+
+      // 30 m dashed walk line (instanced dashes along Z)
+      const dashCount = 30;
+      const dashInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.015, 0.55), MAT.orange, dashCount);
+      const d = new THREE.Object3D();
+      for (let i = 0; i < dashCount; i++) {
+        d.position.set(COMPARE_X, 0.02, COMPARE_Z_START - 0.5 - i * 1.0);
+        d.updateMatrix();
+        dashInst.setMatrixAt(i, d.matrix);
+      }
+      compareGroup.add(dashInst);
+
+      // Start marker pad at Z = +1.0 m
+      addBox(0.90, 0.02, 0.90, COMPARE_X, 0.015, COMPARE_Z_START, MAT.steel, compareGroup);
+
+      // Far pick-face rack bay at Z = -29.6 m (blue uprights, orange beams, cartons)
+      const rz = COMPARE_Z_END - 0.65;
+      const rackH = 3.20;
+      [-1.1, 1.1].forEach((dx) => {
+        [-0.45, 0.45].forEach((dz) => {
+          addBox(0.08, rackH, 0.08, COMPARE_X + dx, rackH / 2, rz + dz, MAT.rackBlue, compareGroup);
+        });
+      });
+      [0.45, 1.25, 2.05, 2.85].forEach((ry) => {
+        addBox(2.24, 0.08, 0.06, COMPARE_X, ry, rz + 0.45, MAT.rackOrange, compareGroup);
+        addBox(2.24, 0.08, 0.06, COMPARE_X, ry, rz - 0.45, MAT.rackOrange, compareGroup);
+        // Cartons on each shelf
+        for (let cx = -0.70; cx <= 0.71; cx += 0.70) {
+          addBox(0.55, 0.34, 0.50, COMPARE_X + cx, ry + 0.21, rz, cx === 0 ? MAT.cartonB : MAT.cartonA, compareGroup);
+        }
+      });
+    }
+    buildCompareAisle();
+
+    // -------------------------------------------------------------------------
+    // 8. 3D PROJECTED LABELS (8 EXACT LABELS + COMPARE LABEL, NO OVERLAP)
+    // -------------------------------------------------------------------------
+    const labelsLayer = document.getElementById('labels-layer');
+    const labelItems = [
+      { text: 'From the buffer',      pos: new THREE.Vector3(LOOP_X_WEST, 1.45, -4.2) },
+      { text: 'Presentation point',   pos: new THREE.Vector3(PRES_X, 1.28, PRES_Z + 0.25) },
+      { text: 'Pick light',           pos: new THREE.Vector3(PRES_X, 2.15, 0.22) },
+      { text: 'Pick screen',          pos: new THREE.Vector3(0.20, 1.72, 0.20) },
+      { text: 'Order tote',           pos: new THREE.Vector3(TOTE_X, 1.32, TOTE_Z + 0.12) },
+      { text: 'Takeaway to packing',  pos: new THREE.Vector3(3.80, 1.32, TOTE_Z) },
+      { text: 'Back to the buffer',   pos: new THREE.Vector3(LOOP_X_EAST, 1.45, -4.2) },
+      { text: 'Operator position',    pos: new THREE.Vector3(0.0, 0.48, 1.35) },
+      { text: 'Manual picker walk',   pos: new THREE.Vector3(COMPARE_X, 1.4, -14.0), compareOnly: true },
+    ];
+
+    labelItems.forEach((item) => {
+      const el = document.createElement('div');
+      el.className = item.compareOnly ? 'part-label compare-tag' : 'part-label';
+      el.textContent = item.text;
+      labelsLayer.appendChild(el);
+      item.el = el;
+      item.x = 0;
+      item.y = 0;
+      item.visible = true;
+    });
+
+    function updateLabels() {
+      if (!state.showLabels) {
+        labelsLayer.style.display = 'none';
+        return;
+      }
+      labelsLayer.style.display = 'block';
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const proj = new THREE.Vector3();
+
+      labelItems.forEach((item) => {
+        if (item.compareOnly && !state.compareMode) {
+          item.visible = false;
+          item.el.style.display = 'none';
+          return;
+        }
+        proj.copy(item.pos).project(camera);
+        if (proj.z > 1) {
+          item.visible = false;
+          item.el.style.display = 'none';
+        } else {
+          item.visible = true;
+          item.el.style.display = 'block';
+          item.x = (proj.x * 0.5 + 0.5) * w;
+          item.y = (-proj.y * 0.5 + 0.5) * h;
+        }
+      });
+
+      const padX = 8, padY = 6;
+      for (let iter = 0; iter < 6; iter++) {
+        for (let i = 0; i < labelItems.length; i++) {
+          const a = labelItems[i];
+          if (!a.visible) continue;
+          const aw = a.el.offsetWidth + padX;
+          const ah = a.el.offsetHeight + padY;
+          for (let j = i + 1; j < labelItems.length; j++) {
+            const b = labelItems[j];
+            if (!b.visible) continue;
+            const bw = b.el.offsetWidth + padX;
+            const bh = b.el.offsetHeight + padY;
+
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minX = (aw + bw) * 0.5;
+            const minY = (ah + bh) * 0.5;
+
+            if (Math.abs(dx) < minX && Math.abs(dy) < minY) {
+              const overlapX = minX - Math.abs(dx);
+              const overlapY = minY - Math.abs(dy);
+              if (overlapY < overlapX) {
+                const shift = (dy >= 0 ? 1 : -1) * overlapY * 0.52;
+                a.y -= shift;
+                b.y += shift;
+              } else {
+                const shift = (dx >= 0 ? 1 : -1) * overlapX * 0.52;
+                a.x -= shift;
+                b.x += shift;
+              }
+            }
+          }
+        }
+      }
+
+      labelItems.forEach((item) => {
+        if (item.visible) {
+          item.el.style.left = `${item.x}px`;
+          item.el.style.top = `${item.y}px`;
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. SIMULATION STATE & UI CONTROLS
+    // -------------------------------------------------------------------------
+    const PICK_CYCLE = 12.0;       // 12 s per pick line
+    const SUPER_CYCLE = 36.0;      // 3 lines = 1 completed order tote
+
+    const state = {
+      playing: true,
+      speed: 1.0,
+      simTime: 0.0,
+      showLabels: true,
+      compareMode: false,
+    };
+
+    const timeBadge = document.getElementById('time-badge');
+    const cntLines = document.getElementById('cnt-lines');
+    const cntTotes = document.getElementById('cnt-totes');
+    const btnPlay = document.getElementById('btn-play');
+    const btnStep = document.getElementById('btn-step');
+    const btnResetView = document.getElementById('btn-reset-view');
+    const btnLabels = document.getElementById('btn-labels');
+    const btnCompare = document.getElementById('btn-compare');
+
+    btnPlay.addEventListener('click', () => {
+      state.playing = !state.playing;
+      btnPlay.textContent = state.playing ? 'Pause' : 'Play';
+      btnPlay.classList.toggle('active', state.playing);
+    });
+
+    btnStep.addEventListener('click', () => {
+      state.simTime += PICK_CYCLE; // Step exactly one pick cycle (12 s)
+    });
+
+    btnResetView.addEventListener('click', () => {
+      const pos = state.compareMode ? COMPARE_CAM_POS : DEFAULT_CAM_POS;
+      const tgt = state.compareMode ? COMPARE_CAM_TARGET : DEFAULT_CAM_TARGET;
+      camera.position.copy(pos);
+      controls.target.copy(tgt);
+      controls.update();
+    });
+
+    document.querySelectorAll('.btn-speed').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.speed = parseFloat(btn.dataset.speed);
+        document.querySelectorAll('.btn-speed').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    btnLabels.addEventListener('click', () => {
+      state.showLabels = !state.showLabels;
+      btnLabels.classList.toggle('active', state.showLabels);
+    });
+
+    btnCompare.addEventListener('click', () => {
+      state.compareMode = !state.compareMode;
+      compareGroup.visible = state.compareMode;
+      btnCompare.classList.toggle('compare-active', state.compareMode);
+      if (state.compareMode) {
+        camera.position.copy(COMPARE_CAM_POS);
+        controls.target.copy(COMPARE_CAM_TARGET);
+      } else {
+        camera.position.copy(DEFAULT_CAM_POS);
+        controls.target.copy(DEFAULT_CAM_TARGET);
+      }
+      controls.update();
+    });
+
+    // -------------------------------------------------------------------------
+    // 10. DETERMINISTIC SINGLE-CLOCK ANIMATION UPDATE
+    // -------------------------------------------------------------------------
+    function lerp(a, b, t) {
+      return a + (b - a) * Math.max(0, Math.min(1, t));
+    }
+
+    function smoothstep(t) {
+      const c = Math.max(0, Math.min(1, t));
+      return c * c * (3 - 2 * c);
+    }
+
+    const dummy = new THREE.Object3D();
+    const TILT_RAD = (10 * Math.PI) / 180;
+
+    function updateSimulation() {
+      const t = state.simTime;
+      const superIdx = Math.floor(t / SUPER_CYCLE);
+      const tSuper = ((t % SUPER_CYCLE) + SUPER_CYCLE) % SUPER_CYCLE; // 0..36 s
+      const lineIdx = Math.floor(tSuper / PICK_CYCLE);                 // 0, 1, 2
+      const u = tSuper - lineIdx * PICK_CYCLE;                         // 0..12 s
+      const spec = LINE_SPECS[lineIdx];
+
+      timeBadge.textContent = `${u.toFixed(1).padStart(4, '0')}s / 12s`;
+
+      // Counters: line completes at u = 8.2 s; order tote completes on line 2 at u = 9.0 s
+      const linesCompletedThisSuper = lineIdx + (u >= 8.2 ? 1 : 0);
+      const toteCompletedThisSuper = (lineIdx === 2 && u >= 9.0) ? 1 : 0;
+      cntLines.textContent = superIdx * 3 + linesCompletedThisSuper;
+      cntTotes.textContent = superIdx + toteCompletedThisSuper;
+
+      // 1. Source carton & Presentation cradle tilt (10 deg toward operator)
+      let tiltAngle = 0;
+      let pickActive = false;
+
+      if (u < 1.8) {
+        // Slide forward from queue (Z = -1.45) onto presentation cradle (Z = +0.15)
+        const p = smoothstep(u / 1.8);
+        activeSourceCarton.position.set(PRES_X, lerp(LOOP_Y, PRES_Y, p), lerp(LOOP_Z_QUEUE, PRES_Z, p));
+        tiltAngle = 0;
+      } else if (u < 2.3) {
+        // Tilt 10 deg toward operator
+        const p = smoothstep((u - 1.8) / 0.5);
+        activeSourceCarton.position.set(PRES_X, PRES_Y, PRES_Z);
+        tiltAngle = lerp(0, TILT_RAD, p);
+      } else if (u < 8.2) {
+        // Picking active!
+        activeSourceCarton.position.set(PRES_X, PRES_Y, PRES_Z);
+        tiltAngle = TILT_RAD;
+        pickActive = true;
+      } else if (u < 8.7) {
+        // Untilt back to 0 deg
+        const p = smoothstep((u - 8.2) / 0.5);
+        activeSourceCarton.position.set(PRES_X, PRES_Y, PRES_Z);
+        tiltAngle = lerp(TILT_RAD, 0, p);
+      } else if (u < 10.2) {
+        // Slide back to queue leg (Z = -1.45)
+        const p = smoothstep((u - 8.7) / 1.5);
+        activeSourceCarton.position.set(PRES_X, lerp(PRES_Y, LOOP_Y, p), lerp(PRES_Z, LOOP_Z_QUEUE, p));
+        tiltAngle = 0;
+      } else {
+        // Travel East along return leg toward buffer
+        const p = smoothstep((u - 10.2) / 1.8);
+        activeSourceCarton.position.set(lerp(PRES_X, LOOP_X_EAST, p), LOOP_Y, LOOP_Z_QUEUE);
+        tiltAngle = 0;
+      }
+
+      cradlePivot.rotation.x = tiltAngle;
+      activeSourceCarton.rotation.x = tiltAngle;
+
+      // Pick light, Tote pick-to-light button & Pick screen
+      MAT.pickLight.emissiveIntensity = pickActive ? 0.95 : 0.04;
+      MAT.toteBtnLight.emissiveIntensity = pickActive ? 0.95 : 0.04;
+      drawPickScreen(spec.qty, spec.shape, pickActive);
+
+      // 2. Order tote exchange (every 3rd cycle, lineIdx === 2, u >= 8.8 s)
+      let activeToteX = TOTE_X;
+      let activeToteZ = TOTE_Z;
+
+      if (lineIdx === 2 && u >= 8.8) {
+        const p = smoothstep((u - 8.8) / 2.6);
+        activeToteX = lerp(TOTE_X, 2.45, p);
+        // Empty tote slides forward from staging spur into order tote position
+        const pIn = smoothstep((u - 9.4) / 2.2);
+        stagedEmptyTote.position.set(TOTE_X, TOTE_CONV_Y, lerp(-0.62, TOTE_Z, pIn));
+      } else {
+        stagedEmptyTote.position.set(TOTE_X, TOTE_CONV_Y, -0.62);
+      }
+      activeOrderTote.position.set(activeToteX, TOTE_CONV_Y, activeToteZ);
+
+      // Previous completed tote continues smoothly out the takeaway conveyor to packing (during line 0)
+      if ((superIdx > 0 || lineIdx === 0) && lineIdx === 0 && t >= SUPER_CYCLE && u < 7.5) {
+        departingFullTote.visible = true;
+        departingFullTote.position.set(lerp(2.45, 6.20, u / 7.5), TOTE_CONV_Y, TOTE_Z);
+      } else {
+        departingFullTote.visible = false;
+      }
+
+      // 3. Pickable items: inside source carton -> short arc -> inside order tote
+      const pickWindow = 5.6; // u from 2.4 to 8.0 s
+      for (let i = 0; i < pickedItems.length; i++) {
+        const item = pickedItems[i];
+        if (item.lineIdx < lineIdx) {
+          // Already picked in earlier line of this tote -> sits inside activeOrderTote
+          item.mesh.visible = true;
+          item.mesh.position.set(
+            activeToteX + item.toteSlot.x,
+            TOTE_CONV_Y + item.toteSlot.y,
+            activeToteZ + item.toteSlot.z
+          );
+        } else if (item.lineIdx > lineIdx) {
+          // Not yet arrived (belongs to a future source carton)
+          item.mesh.visible = false;
+        } else {
+          // Belongs to current line!
+          item.mesh.visible = true;
+          const slotDur = pickWindow / spec.qty;
+          const startU = 2.4 + item.k * slotDur;
+          const endU = startU + slotDur * 0.78;
+
+          if (u < startU) {
+            // Rides inside activeSourceCarton (respecting tilt)
+            const localPos = item.srcLocal.clone().applyAxisAngle(new THREE.Vector3(1, 0, 0), tiltAngle);
+            item.mesh.position.copy(activeSourceCarton.position).add(localPos);
+          } else if (u < endU) {
+            // Traveling along a smooth arc from source carton to order tote (no hands)
+            const p = smoothstep((u - startU) / (endU - startU));
+            const startPos = activeSourceCarton.position.clone().add(
+              item.srcLocal.clone().applyAxisAngle(new THREE.Vector3(1, 0, 0), tiltAngle)
+            );
+            const endPos = new THREE.Vector3(
+              activeToteX + item.toteSlot.x,
+              TOTE_CONV_Y + item.toteSlot.y,
+              activeToteZ + item.toteSlot.z
+            );
+            item.mesh.position.lerpVectors(startPos, endPos, p);
+            item.mesh.position.y += Math.sin(p * Math.PI) * 0.42;
+          } else {
+            // Landed inside activeOrderTote
+            item.mesh.position.set(
+              activeToteX + item.toteSlot.x,
+              TOTE_CONV_Y + item.toteSlot.y,
+              activeToteZ + item.toteSlot.z
+            );
+          }
+        }
+      }
+
+      // 4. Two queued source cartons behind the station (gapped, advance cleanly as each line starts)
+      const advanceP = u < 2.0 ? smoothstep(u / 2.0) : 1.0;
+      // Queue carton 0 moves from X = -1.15 -> -0.35 (ready for next line), then holds;
+      // Wait: keep clear of activeSourceCarton when it returns at u = 8.7..10.2!
+      // So queue positions are at X = -1.15 and X = -1.80 (West of PRES_X = -0.35, always >= 0.24 m gap!)
+      queueCartons[0].position.set(lerp(-1.55, -1.05, advanceP), LOOP_Y, LOOP_Z_QUEUE);
+      queueCartons[1].position.set(LOOP_X_WEST, LOOP_Y, lerp(-2.80, -2.15, advanceP));
+
+      // 5. Background loop cartons on West infeed & East return legs (gapped)
+      for (let i = 0; i < loopBgCartons.length; i++) {
+        const c = loopBgCartons[i];
+        const ph = (c.phase + t * 0.055) % 1.0;
+        if (c.leg === 'west') {
+          c.mesh.position.set(LOOP_X_WEST, LOOP_Y, lerp(LOOP_Z_BACK + 0.4, -3.2, ph));
+        } else {
+          c.mesh.position.set(LOOP_X_EAST, LOOP_Y, lerp(-2.2, LOOP_Z_BACK + 0.4, ph));
+        }
+      }
+
+      // 6. Animate instanced belt slats
+      for (let g = 0; g < beltSlatGroups.length; g++) {
+        const b = beltSlatGroups[g];
+        const pitch = b.len / b.slatCount;
+        const shift = ((t * 0.48 * b.dirSign) % pitch + pitch) % pitch;
+        for (let i = 0; i < b.slatCount; i++) {
+          const dist = i * pitch + shift;
+          const f = dist / b.len;
+          dummy.position.set(
+            b.x1 + (b.x2 - b.x1) * f,
+            b.yTop + 0.002,
+            b.z1 + (b.z2 - b.z1) * f
+          );
+          dummy.updateMatrix();
+          b.slats.setMatrixAt(i, dummy.matrix);
+        }
+        b.slats.instanceMatrix.needsUpdate = true;
+      }
+
+      // 7. Compare mode: subtle pulsing walk marker along 30 m dashed aisle
+      if (state.compareMode) {
+        const walkPhase = (t % 24.0) / 24.0; // out and back
+        const pingPong = walkPhase < 0.5 ? walkPhase * 2.0 : (1.0 - walkPhase) * 2.0;
+        compareWalkerDot.position.z = lerp(COMPARE_Z_START, COMPARE_Z_END, smoothstep(pingPong));
+      }
+
+      if (camera.position.y < 0.5) camera.position.y = 0.5;
+      if (controls.target.y < 0.2) controls.target.y = 0.2;
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. MAIN LOOP & RESIZE
+    // -------------------------------------------------------------------------
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      if (state.playing) {
+        state.simTime += rawDt * state.speed;
+      }
+
+      updateSimulation();
+      controls.update();
+      renderer.render(scene, camera);
+      updateLabels();
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => {
+      lastTime = performance.now();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

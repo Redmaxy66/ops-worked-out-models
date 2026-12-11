@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ops, Worked Out · Sliding-Shoe Parcel Sorter</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #F4F5F7;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      color: #1F2933;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Compact Control Panel Top-Left (~222px, 25% reduced HUD) */
+    #control-panel {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 20;
+      width: 222px;
+      max-width: calc(100vw - 24px);
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #D5D9DE;
+      border-radius: 8px;
+      padding: 8px 10px;
+      box-shadow: 0 3px 12px rgba(31, 41, 51, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #E6E8EB;
+      padding-bottom: 5px;
+      gap: 6px;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #1F2933;
+      letter-spacing: -0.01em;
+    }
+
+    .cycle-badge {
+      font-size: 10px;
+      font-weight: 600;
+      color: #3C4855;
+      background: #F4F5F7;
+      border: 1px solid #D5D9DE;
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .counters-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    .counter-card {
+      background: #F4F5F7;
+      border: 1px solid #E2E6EA;
+      border-radius: 6px;
+      padding: 4px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .counter-label {
+      font-size: 10px;
+      color: #52606D;
+      font-weight: 500;
+    }
+
+    .counter-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1F2933;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 4px;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      color: #1F2933;
+      background: #FFFFFF;
+      border: 1px solid #C9CED3;
+      border-radius: 6px;
+      padding: 4.5px 6px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      flex: 1;
+      text-align: center;
+    }
+
+    button:hover {
+      background: #F4F5F7;
+      border-color: #8A939C;
+    }
+
+    button.active {
+      background: #1F2933;
+      color: #FFFFFF;
+      border-color: #1F2933;
+    }
+
+    .speed-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .speed-label {
+      font-size: 11px;
+      color: #52606D;
+      font-weight: 600;
+      margin-right: 2px;
+    }
+
+    .speed-row button {
+      padding: 3.5px 5px;
+      font-size: 10.5px;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .field-row label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #3C4855;
+      white-space: nowrap;
+    }
+
+    select {
+      font-family: inherit;
+      font-size: 11px;
+      color: #1F2933;
+      background: #FFFFFF;
+      border: 1px solid #C9CED3;
+      border-radius: 5px;
+      padding: 3px 5px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .range-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: #1F2933;
+      cursor: pointer;
+      height: 4px;
+    }
+
+    .range-val {
+      font-size: 11px;
+      font-weight: 700;
+      color: #1F2933;
+      min-width: 14px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 3D Projected Labels */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    .part-label {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform: translate(-50%, -50%);
+      background: rgba(255, 255, 255, 0.94);
+      color: #1F2933;
+      border: 1px solid #C9CED3;
+      border-radius: 5px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 2px 5px rgba(31, 41, 51, 0.08);
+    }
+
+    /* Bottom-Left Navigation Tips */
+    #nav-tips {
+      position: fixed;
+      bottom: 10px;
+      left: 12px;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #D5D9DE;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 10.5px;
+      color: #52606D;
+      box-shadow: 0 2px 6px rgba(31, 41, 51, 0.05);
+    }
+
+    /* Bottom-Right Compact Footer */
+    #footer {
+      position: fixed;
+      bottom: 10px;
+      right: 12px;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #D5D9DE;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: #3C4855;
+      box-shadow: 0 2px 6px rgba(31, 41, 51, 0.05);
+    }
+
+    @media (max-width: 640px) {
+      #nav-tips {
+        display: none;
+      }
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
+
+  <div id="control-panel">
+    <div class="panel-header">
+      <span class="panel-title">Sliding-Shoe Sorter</span>
+      <span class="cycle-badge" id="time-badge">000.0s</span>
+    </div>
+
+    <div class="counters-grid">
+      <div class="counter-card">
+        <span class="counter-label">Sorted</span>
+        <span id="cnt-sorted" class="counter-val">0</span>
+      </div>
+      <div class="counter-card">
+        <span class="counter-label">Recirculated</span>
+        <span id="cnt-recirc" class="counter-val">0</span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-play" class="active">Pause</button>
+      <button id="btn-step">Step</button>
+      <button id="btn-reset-view">Reset view</button>
+    </div>
+
+    <div class="speed-row">
+      <span class="speed-label">Speed</span>
+      <button class="btn-speed" data-speed="0.5">0.5x</button>
+      <button class="btn-speed active" data-speed="1">1x</button>
+      <button class="btn-speed" data-speed="2">2x</button>
+    </div>
+
+    <div class="field-row">
+      <label for="rng-lanes">Lanes active</label>
+      <div class="range-wrap">
+        <input id="rng-lanes" type="range" min="2" max="8" step="1" value="8" />
+        <span id="val-lanes" class="range-val">8</span>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <label for="sel-highlight">Highlight</label>
+      <select id="sel-highlight">
+        <option value="-1">All lanes</option>
+        <option value="0">Lane 1 (Blue)</option>
+        <option value="1">Lane 2 (Orange)</option>
+        <option value="2">Lane 3 (Green)</option>
+        <option value="3">Lane 4 (Amber)</option>
+        <option value="4">Lane 5 (Sky)</option>
+        <option value="5">Lane 6 (Purple)</option>
+        <option value="6">Lane 7 (Rose)</option>
+        <option value="7">Lane 8 (Olive)</option>
+      </select>
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-labels" class="active">Labels</button>
+    </div>
+  </div>
+
+  <div id="nav-tips">Left-drag: Orbit &middot; Right-drag: Pan &middot; Scroll: Zoom</div>
+  <div id="footer">Ops, Worked Out &middot; S3E01 Automated warehouse overview &middot; Synthetic DC-2 data</div>
+
+  <script type="module">
+    /**
+     * OPS, WORKED OUT — Model 5: Sliding-Shoe Parcel Sorter (No Shadows)
+     * Scale: 1 unit = 1 metre, Y is up.
+     *
+     * KEY DIMENSIONS:
+     * - Induction conveyor: X = -7.80 to -3.20 m, Z = 0.00 m, width 0.80 m, belt top Y = 0.90 m
+     * - Gapping belt: X = -3.20 to 0.00 m, Z = 0.00 m, width 0.80 m, belt top Y = 0.90 m
+     * - Overhead scanner arch: X = -0.95 m, Z = 0.00 m, span 1.24 m, height 2.10 m (green blink on parcel pass)
+     * - Sliding-shoe sorter: X = 0.00 to 30.00 m (30.0 m long), Z = 0.00 m, width 1.00 m, slat top Y = 0.90 m
+     *     * 150 top slats + 150 underside return slats (0.20 m pitch, aluminium #B8BEC5)
+     *     * 150 top sliding shoes + 150 underside shoes (rest on left edge Z = -0.39 m, slide diagonally 30 deg to +Z)
+     * - 8 Outbound lanes (right side +Z, every 3.50 m): X = 2.50, 6.00, 9.50, 13.00, 16.50, 20.00, 23.50, 27.00 m
+     *     * Gravity roller chutes: 4.00 m long, width 0.72 m, angled 30 deg off +X, sloping down 5 deg (Y = 0.90 to 0.55 m)
+     * - 8 Wheeled parcel cages: 1.20 m (X) x 0.80 m (Z) x 1.80 m (H), light grey mesh, open front facing chute
+     * - Recirculation loop (left side -Z): Z = -2.85 m, X = 30.00 back to -2.20 m, belt top Y = 0.90 m, width 0.68 m
+     * - East dock wall: Z = 7.20 m (X = -4.0 to 35.0 m), 4 open dock doors at X = 8.0, 15.0, 22.0, 29.0 m
+     *     * 2 Parcel vans (doors 0 & 2) and 2 Box trailers (doors 1 & 3) backed up with open rear doors
+     * - Yellow pallet jack (#E8C400) parked beside cage 2 at (11.60, 0, 4.75)
+     */
+
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // -------------------------------------------------------------------------
+    // 1. SCENE, RENDERER, CAMERA & LIGHTING (NO SHADOWS)
+    // -------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xF4F5F7);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = false;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const DEFAULT_CAM_POS = new THREE.Vector3(-8.5, 13.5, 18.5);
+    const DEFAULT_CAM_TARGET = new THREE.Vector3(13.5, 1.0, 2.0);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 320);
+    camera.position.copy(DEFAULT_CAM_POS);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    controls.minDistance = 4.5;
+    controls.maxDistance = 68.0;
+    controls.target.copy(DEFAULT_CAM_TARGET);
+    controls.update();
+
+    const hemiLight = new THREE.HemisphereLight(0xFFFFFF, 0xE6E8EB, 1.2);
+    hemiLight.position.set(0, 60, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xFFFFFF, 2.0);
+    dirLight.position.set(-16, 26, 20);
+    scene.add(dirLight);
+
+    // -------------------------------------------------------------------------
+    // 2. SHARED PALETTE MATERIALS & 8 LANE COLOURS
+    // -------------------------------------------------------------------------
+    const LANE_HEX = [
+      0x2F6FD6, // Lane 1: Blue
+      0xF07C1B, // Lane 2: Orange
+      0x1FB37A, // Lane 3: Green
+      0xE8A817, // Lane 4: Amber
+      0x1D9BF0, // Lane 5: Sky
+      0x7C5CBF, // Lane 6: Purple
+      0xD9536F, // Lane 7: Rose
+      0x6D9B3A, // Lane 8: Olive
+    ];
+
+    const MAT = {
+      frame: new THREE.MeshStandardMaterial({ color: 0xC9CED3, roughness: 0.68, metalness: 0.12 }),
+      steel: new THREE.MeshStandardMaterial({ color: 0x8A939C, roughness: 0.62, metalness: 0.25 }),
+      belt: new THREE.MeshStandardMaterial({ color: 0x3C4855, roughness: 0.80, metalness: 0.05 }),
+      beltGap: new THREE.MeshStandardMaterial({ color: 0x4A5766, roughness: 0.78, metalness: 0.06 }),
+      beltSlat: new THREE.MeshStandardMaterial({ color: 0x52606F, roughness: 0.78, metalness: 0.06 }),
+      slatAlum: new THREE.MeshStandardMaterial({ color: 0xB8BEC5, roughness: 0.56, metalness: 0.26 }),
+      shoeDark: new THREE.MeshStandardMaterial({ color: 0x3C4855, roughness: 0.70, metalness: 0.12 }),
+      roller: new THREE.MeshStandardMaterial({ color: 0xB8BEC5, roughness: 0.58, metalness: 0.22 }),
+      orange: new THREE.MeshStandardMaterial({ color: 0xF07C1B, roughness: 0.65, metalness: 0.08 }),
+      yellowJack: new THREE.MeshStandardMaterial({ color: 0xE8C400, roughness: 0.62, metalness: 0.10 }),
+      wall: new THREE.MeshStandardMaterial({ color: 0xD2D6DC, roughness: 0.76, metalness: 0.05 }),
+      vanBody: new THREE.MeshStandardMaterial({ color: 0xDCE0E5, roughness: 0.66, metalness: 0.08 }),
+      trailerBody: new THREE.MeshStandardMaterial({ color: 0xCFD5DC, roughness: 0.68, metalness: 0.10 }),
+      vehicleInner: new THREE.MeshStandardMaterial({ color: 0x626C77, roughness: 0.82, metalness: 0.05 }),
+      tire: new THREE.MeshStandardMaterial({ color: 0x2C333A, roughness: 0.85, metalness: 0.05 }),
+      cabGlass: new THREE.MeshStandardMaterial({ color: 0x6D8196, roughness: 0.35, metalness: 0.15 }),
+      cartonA: new THREE.MeshStandardMaterial({ color: 0xC9A27A, roughness: 0.80, metalness: 0.02 }),
+      cartonB: new THREE.MeshStandardMaterial({ color: 0xB58A5F, roughness: 0.80, metalness: 0.02 }),
+      mailerWhite: new THREE.MeshStandardMaterial({ color: 0xF2F4F7, roughness: 0.72, metalness: 0.02 }),
+      labelWhite: new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.70, metalness: 0.01 }),
+      scanLamp: new THREE.MeshStandardMaterial({ color: 0x1FB37A, emissive: 0x1FB37A, emissiveIntensity: 0.08, roughness: 0.45 }),
+      laneInactive: new THREE.MeshStandardMaterial({ color: 0x9AA5B1, roughness: 0.72, metalness: 0.08 }),
+      highlightRing: new THREE.MeshBasicMaterial({ color: 0x1EE3C4 }),
+    };
+
+    const LANE_MATS = LANE_HEX.map(
+      (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.60, metalness: 0.08 })
+    );
+
+    function addBox(w, h, d, x, y, z, mat, parent = scene) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      parent.add(m);
+      return m;
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. FLOOR & 1m GRID
+    // -------------------------------------------------------------------------
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(240, 240),
+      new THREE.MeshStandardMaterial({ color: 0xE6E8EB, roughness: 0.85, metalness: 0.0 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(240, 240, 0xD5D9DE, 0xD5D9DE);
+    grid.position.y = 0.002;
+    scene.add(grid);
+
+    // -------------------------------------------------------------------------
+    // 4. INDUCTION, GAPPING BELT, SCANNER ARCH & RECIRCULATION LOOP
+    // -------------------------------------------------------------------------
+    const CONV_Y = 0.90;
+    const SORTER_LEN = 30.0;
+    const SORTER_W = 1.00;
+    const RECIRC_Z = -2.85;
+    const RECIRC_X_START = 30.20;
+    const RECIRC_X_END = -2.20;
+
+    const beltSlatSets = [];
+
+    function buildStraightBelt(x1, z1, x2, z2, yTop, width, beltMat, dirSign) {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      const cx = (x1 + x2) / 2;
+      const cz = (z1 + z2) / 2;
+      const isX = Math.abs(dx) >= Math.abs(dz);
+
+      if (isX) {
+        addBox(len, 0.08, width, cx, yTop - 0.04, cz, beltMat);
+        addBox(len, 0.13, 0.045, cx, yTop - 0.05, cz - width / 2 - 0.022, MAT.frame);
+        addBox(len, 0.13, 0.045, cx, yTop - 0.05, cz + width / 2 + 0.022, MAT.frame);
+      } else {
+        addBox(width, 0.08, len, cx, yTop - 0.04, cz, beltMat);
+        addBox(0.045, 0.13, len, cx - width / 2 - 0.022, yTop - 0.05, cz, MAT.frame);
+        addBox(0.045, 0.13, len, cx + width / 2 + 0.022, yTop - 0.05, cz, MAT.frame);
+      }
+
+      const legSteps = Math.max(2, Math.round(len / 2.6));
+      for (let i = 0; i <= legSteps; i++) {
+        const f = i / legSteps;
+        const lx = x1 + dx * f;
+        const lz = z1 + dz * f;
+        const legH = yTop - 0.10;
+        if (isX) {
+          addBox(0.06, legH, 0.06, lx, legH / 2, cz - width / 2, MAT.steel);
+          addBox(0.06, legH, 0.06, lx, legH / 2, cz + width / 2, MAT.steel);
+        } else {
+          addBox(0.06, legH, 0.06, cx - width / 2, legH / 2, lz, MAT.steel);
+          addBox(0.06, legH, 0.06, cx + width / 2, legH / 2, lz, MAT.steel);
+        }
+      }
+
+      const slatCount = Math.max(6, Math.floor(len / 0.45));
+      const slatGeo = isX
+        ? new THREE.BoxGeometry(0.03, 0.008, width - 0.04)
+        : new THREE.BoxGeometry(width - 0.04, 0.008, 0.03);
+      const slats = new THREE.InstancedMesh(slatGeo, MAT.beltSlat, slatCount);
+      scene.add(slats);
+      beltSlatSets.push({ slats, x1, z1, x2, z2, yTop, len, slatCount, dirSign });
+    }
+
+    function buildCornerPad(cx, cz, size) {
+      addBox(size + 0.08, 0.12, size + 0.08, cx, CONV_Y - 0.06, cz, MAT.frame);
+      addBox(size, 0.08, size, cx, CONV_Y - 0.04, cz, MAT.belt);
+      for (let r = -size / 2 + 0.10; r <= size / 2 - 0.10; r += 0.14) {
+        addBox(size - 0.08, 0.02, 0.035, cx, CONV_Y - 0.002, cz + r, MAT.roller);
+      }
+      const legH = CONV_Y - 0.11;
+      addBox(0.06, legH, 0.06, cx - size / 2, legH / 2, cz - size / 2, MAT.steel);
+      addBox(0.06, legH, 0.06, cx + size / 2, legH / 2, cz + size / 2, MAT.steel);
+    }
+
+    function buildInductionAndRecirc() {
+      // Main induction belt (-7.80 to -3.20)
+      buildStraightBelt(-7.80, 0, -3.20, 0, CONV_Y, 0.80, MAT.belt, 1);
+      // Gapping belt (-3.20 to 0.00)
+      buildStraightBelt(-3.20, 0, 0.00, 0, CONV_Y, 0.80, MAT.beltGap, 1);
+      // Safety-orange divider bar marking the gapping belt transition
+      addBox(0.06, 0.15, 0.94, -3.20, CONV_Y - 0.05, 0, MAT.orange);
+
+      // Overhead Scanner Arch at X = -0.95
+      const sx = -0.95;
+      addBox(0.14, 2.10, 0.14, sx, 1.05, -0.62, MAT.frame);
+      addBox(0.14, 2.10, 0.14, sx, 1.05,  0.62, MAT.frame);
+      addBox(0.34, 0.22, 1.38, sx, 2.08, 0, MAT.frame);
+      addBox(0.36, 0.06, 1.40, sx, 1.97, 0, MAT.orange);
+      // Scanner optics hood & green blinking status bar
+      addBox(0.24, 0.12, 0.72, sx, 1.90, 0, MAT.shoeDark);
+      addBox(0.18, 0.08, 0.56, sx, 2.22, 0, MAT.scanLamp);
+
+      // Recirculation loop (left side -Z):
+      // East exit leg (+X = 30.35, Z = 0 -> -2.85)
+      buildCornerPad(30.35, 0, 0.86);
+      buildStraightBelt(30.35, -0.43, 30.35, RECIRC_Z + 0.34, CONV_Y, 0.68, MAT.belt, -1);
+      buildCornerPad(30.35, RECIRC_Z, 0.74);
+      // Long West return leg (X = 30.0 -> -2.20, Z = -2.85)
+      buildStraightBelt(29.98, RECIRC_Z, RECIRC_X_END + 0.37, RECIRC_Z, CONV_Y, 0.68, MAT.belt, -1);
+      buildCornerPad(RECIRC_X_END, RECIRC_Z, 0.74);
+      // Merge leg back into induction (X = -2.20, Z = -2.48 -> -0.45)
+      buildStraightBelt(RECIRC_X_END, RECIRC_Z + 0.37, RECIRC_X_END, -0.45, CONV_Y, 0.68, MAT.belt, 1);
+    }
+    buildInductionAndRecirc();
+
+    // -------------------------------------------------------------------------
+    // 5. SLIDING-SHOE SORTER (30m LONG, 150 TOP + 150 UNDERSIDE SLATS & SHOES)
+    // -------------------------------------------------------------------------
+    const SLAT_COUNT = 150;
+    const SLAT_PITCH = SORTER_LEN / SLAT_COUNT; // 0.20 m
+    const SHOE_REST_Z = -0.39;
+    const SHOE_DIVERT_Z = 0.36;
+    const SORTER_SPEED = 2.40; // m/s
+
+    let slatInstMesh, shoeInstMesh;
+
+    function buildSorterFrame() {
+      // Side frame rails along X = 0..30 m
+      addBox(SORTER_LEN, 0.34, 0.07, SORTER_LEN / 2, 0.73, -0.54, MAT.frame);
+      addBox(SORTER_LEN, 0.34, 0.07, SORTER_LEN / 2, 0.73,  0.54, MAT.frame);
+      // Subtle safety-orange side trim stripe on outer frame
+      addBox(SORTER_LEN, 0.04, 0.02, SORTER_LEN / 2, 0.74, -0.58, MAT.orange);
+      // Support legs every 3.0 m
+      for (let lx = 0.5; lx <= SORTER_LEN - 0.4; lx += 3.0) {
+        addBox(0.08, 0.58, 0.08, lx, 0.29, -0.52, MAT.steel);
+        addBox(0.08, 0.58, 0.08, lx, 0.29,  0.52, MAT.steel);
+        addBox(0.06, 0.06, 1.04, lx, 0.16, 0, MAT.steel);
+      }
+
+      // End drive drums at X = 0 and X = 30
+      const drumGeo = new THREE.CylinderGeometry(0.15, 0.15, 1.04, 16);
+      drumGeo.rotateX(Math.PI / 2);
+      const d1 = new THREE.Mesh(drumGeo, MAT.steel);
+      d1.position.set(0, 0.75, 0);
+      const d2 = new THREE.Mesh(drumGeo, MAT.steel);
+      d2.position.set(SORTER_LEN, 0.75, 0);
+      scene.add(d1, d2);
+
+      // Instanced aluminium slats (150 top + 150 underside = 300)
+      const slatGeo = new THREE.BoxGeometry(0.165, 0.032, 0.96);
+      slatInstMesh = new THREE.InstancedMesh(slatGeo, MAT.slatAlum, SLAT_COUNT * 2);
+      scene.add(slatInstMesh);
+
+      // Instanced sliding shoes (150 top + 150 underside = 300)
+      const shoeGeo = new THREE.BoxGeometry(0.145, 0.085, 0.15);
+      shoeInstMesh = new THREE.InstancedMesh(shoeGeo, MAT.shoeDark, SLAT_COUNT * 2);
+      scene.add(shoeInstMesh);
+    }
+    buildSorterFrame();
+
+    // -------------------------------------------------------------------------
+    // 6. EIGHT OUTBOUND LANES (CHUTES, MARKER POSTS & WHEELED PARCEL CAGES)
+    // -------------------------------------------------------------------------
+    const NUM_LANES = 8;
+    const LANE_X = Array.from({ length: NUM_LANES }, (_, i) => 2.50 + i * 3.50);
+    const CHUTE_ANGLE = Math.PI / 6; // 30 degrees off +X towards +Z
+    const CHUTE_SLOPE = (5 * Math.PI) / 180; // 5 degrees downward slope
+    const CHUTE_LEN = 4.00;
+    const CHUTE_W = 0.72;
+    const CHUTE_DIR_X = Math.cos(CHUTE_ANGLE);
+    const CHUTE_DIR_Z = Math.sin(CHUTE_ANGLE);
+
+    const laneMarkerMeshes = [];
+    const laneChuteEndPos = [];
+
+    // 4 East dock doors centered at X = 8.0, 15.0, 22.0, 29.0 (each serves 2 lanes)
+    const DOOR_X = [8.0, 15.0, 22.0, 29.0];
+    const DOCK_WALL_Z = 7.20;
+
+    function buildOutboundLanes() {
+      const rollerGeo = new THREE.CylinderGeometry(0.028, 0.028, CHUTE_W - 0.04, 10);
+      rollerGeo.rotateZ(Math.PI / 2); // local axis along X before chute rotation
+      const rollersPerChute = 22;
+      const allRollers = new THREE.InstancedMesh(rollerGeo, MAT.roller, NUM_LANES * rollersPerChute);
+      const dummy = new THREE.Object3D();
+      let rIdx = 0;
+
+      for (let k = 0; k < NUM_LANES; k++) {
+        const sx = LANE_X[k];
+        const sz = 0.52;
+        const dropY = CHUTE_LEN * Math.sin(CHUTE_SLOPE);
+        const endX = sx + CHUTE_LEN * CHUTE_DIR_X;
+        const endZ = sz + CHUTE_LEN * CHUTE_DIR_Z;
+        const endY = CONV_Y - dropY; // ~0.551 m
+        laneChuteEndPos.push({ x: endX, y: endY, z: endZ });
+
+        // Chute group positioned at start, rotated -30 deg around Y (so local +X points into +X/+Z),
+        // then tilted -5 deg around local Z so +X slopes downward!
+        const chuteGrp = new THREE.Group();
+        chuteGrp.position.set(sx, CONV_Y, sz);
+        chuteGrp.rotation.order = 'YXZ';
+        chuteGrp.rotation.y = -CHUTE_ANGLE;
+        chuteGrp.rotation.z = -CHUTE_SLOPE;
+        scene.add(chuteGrp);
+
+        // Left & right chute side rails
+        addBox(CHUTE_LEN, 0.12, 0.04, CHUTE_LEN / 2, -0.02, -CHUTE_W / 2 - 0.02, MAT.frame, chuteGrp);
+        addBox(CHUTE_LEN, 0.12, 0.04, CHUTE_LEN / 2, -0.02,  CHUTE_W / 2 + 0.02, MAT.frame, chuteGrp);
+        // Bottom bed support rail
+        addBox(CHUTE_LEN, 0.04, CHUTE_W, CHUTE_LEN / 2, -0.06, 0, MAT.steel, chuteGrp);
+
+        // Instanced gravity rollers along chute
+        const worldQ = new THREE.Quaternion().setFromEuler(chuteGrp.rotation);
+        const rollerRotQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+        const finalQ = worldQ.clone().multiply(rollerRotQ);
+
+        for (let r = 0; r < rollersPerChute; r++) {
+          const dist = 0.14 + (r / (rollersPerChute - 1)) * (CHUTE_LEN - 0.28);
+          const localP = new THREE.Vector3(dist, -0.025, 0).applyQuaternion(worldQ);
+          dummy.position.set(sx + localP.x, CONV_Y + localP.y, sz + localP.z);
+          dummy.quaternion.copy(finalQ);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          allRollers.setMatrixAt(rIdx++, dummy.matrix);
+        }
+
+        // Chute support legs at midpoint & end
+        const midX = (sx + endX) / 2;
+        const midZ = (sz + endZ) / 2;
+        const midY = (CONV_Y + endY) / 2 - 0.08;
+        addBox(0.06, midY, 0.06, midX, midY / 2, midZ, MAT.steel);
+        addBox(0.06, endY - 0.08, 0.06, endX, (endY - 0.08) / 2, endZ, MAT.steel);
+
+        // Colour-coded Lane Marker Post beside chute start
+        const postX = sx - 0.35;
+        const postZ = sz + 0.55;
+        addBox(0.07, 1.85, 0.07, postX, 0.925, postZ, MAT.steel);
+        const beacon = addBox(0.24, 0.28, 0.24, postX, 1.92, postZ, LANE_MATS[k]);
+        laneMarkerMeshes.push(beacon);
+      }
+
+      scene.add(allRollers);
+    }
+    buildOutboundLanes();
+
+    // Build reusable wheeled roll cage (1.20 x 0.80 x 1.80 m, light grey mesh, open -Z front)
+    function createRollCage(laneIdx) {
+      const g = new THREE.Group();
+      const W = 1.20, D = 0.80, H = 1.80;
+      const baseY = 0.14;
+
+      // 4 castor wheels
+      [-W / 2 + 0.10, W / 2 - 0.10].forEach((wx) => {
+        [-D / 2 + 0.10, D / 2 - 0.10].forEach((wz) => {
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.04, 10), MAT.tire);
+          wh.rotation.z = Math.PI / 2;
+          wh.position.set(wx, 0.065, wz);
+          g.add(wh);
+        });
+      });
+
+      // Base deck (y = 0.14)
+      addBox(W, 0.05, D, 0, baseY, 0, MAT.steel, g);
+
+      // 4 corner uprights (y = 0.14 to 1.80)
+      const postH = H - baseY;
+      [-W / 2 + 0.025, W / 2 - 0.025].forEach((px) => {
+        [-D / 2 + 0.025, D / 2 - 0.025].forEach((pz) => {
+          addBox(0.04, postH, 0.04, px, baseY + postH / 2, pz, MAT.frame, g);
+        });
+      });
+
+      // Top perimeter frame (open front -Z has top tie bar only)
+      addBox(W, 0.04, 0.04, 0, H,  D / 2 - 0.02, MAT.frame, g);
+      addBox(0.04, 0.04, D, -W / 2 + 0.02, H, 0, MAT.frame, g);
+      addBox(0.04, 0.04, D,  W / 2 - 0.02, H, 0, MAT.frame, g);
+      // Coloured lane ID strip on top-back bar
+      addBox(W - 0.08, 0.055, 0.05, 0, H - 0.02, D / 2 - 0.02, LANE_MATS[laneIdx], g);
+
+      // Light grey mesh grid on Left (-X), Right (+X), and Back (+Z) walls; Front (-Z) stays open!
+      const bars = [];
+      for (let y = baseY + 0.24; y < H - 0.08; y += 0.26) {
+        bars.push([W - 0.06, 0.015, 0.015, 0, y, D / 2 - 0.02]); // back horizontal
+        bars.push([0.015, 0.015, D - 0.06, -W / 2 + 0.02, y, 0]); // left horizontal
+        bars.push([0.015, 0.015, D - 0.06,  W / 2 - 0.02, y, 0]); // right horizontal
+      }
+      for (let x = -W / 2 + 0.24; x < W / 2 - 0.12; x += 0.24) {
+        bars.push([0.015, postH - 0.06, 0.015, x, baseY + postH / 2, D / 2 - 0.02]); // back vertical
+      }
+      for (let z = -D / 2 + 0.20; z < D / 2 - 0.10; z += 0.20) {
+        bars.push([0.015, postH - 0.06, 0.015, -W / 2 + 0.02, baseY + postH / 2, z]); // left vertical
+        bars.push([0.015, postH - 0.06, 0.015,  W / 2 - 0.02, baseY + postH / 2, z]); // right vertical
+      }
+      const meshInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), MAT.frame, bars.length);
+      const d = new THREE.Object3D();
+      bars.forEach((b, i) => {
+        d.position.set(b[3], b[4], b[5]);
+        d.scale.set(b[0], b[1], b[2]);
+        d.updateMatrix();
+        meshInst.setMatrixAt(i, d.matrix);
+      });
+      g.add(meshInst);
+
+      return g;
+    }
+
+    // Create 8 active lane cages + 8 replacement cages (for seamless full-cage dock roll-out)
+    const laneCages = [];
+    for (let k = 0; k < NUM_LANES; k++) {
+      const end = laneChuteEndPos[k];
+      const homeX = end.x + 0.32;
+      const homeZ = end.z + 0.65; // ~3.17 m (open -Z front right at chute discharge)
+      const doorX = DOOR_X[Math.floor(k / 2)];
+
+      const mainCage = createRollCage(k);
+      mainCage.position.set(homeX, 0, homeZ);
+      scene.add(mainCage);
+
+      const spareCage = createRollCage(k);
+      spareCage.position.set(homeX, 0, homeZ);
+      spareCage.visible = false;
+      scene.add(spareCage);
+
+      laneCages.push({
+        lane: k,
+        mainCage,
+        spareCage,
+        homeX,
+        homeZ,
+        doorX,
+        count: 0,
+        swapping: false,
+        swapTimer: 0,
+        parcelsInCage: [],
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. EAST DOCK WALL, 4 OPEN DOORS, 2 VANS, 2 BOX TRAILERS & PALLET JACK
+    // -------------------------------------------------------------------------
+    function buildEastDock() {
+      const wallH = 3.80;
+      const wallT = 0.35;
+      const doorW = 3.00;
+      const doorH = 3.10;
+      const xMin = -4.0;
+      const xMax = 35.0;
+
+      // Segmented East Dock wall with 4 open dock doors
+      let cursor = xMin;
+      DOOR_X.forEach((dx) => {
+        const segEnd = dx - doorW / 2;
+        if (segEnd > cursor) {
+          const len = segEnd - cursor;
+          addBox(len, wallH, wallT, cursor + len / 2, wallH / 2, DOCK_WALL_Z, MAT.wall);
+        }
+        // Header lintel above open dock door
+        addBox(doorW, wallH - doorH, wallT, dx, doorH + (wallH - doorH) / 2, DOCK_WALL_Z, MAT.wall);
+        // Safety-orange dock bumpers flanking door
+        addBox(0.18, 0.55, 0.22, dx - doorW / 2 - 0.08, 0.55, DOCK_WALL_Z + 0.24, MAT.orange);
+        addBox(0.18, 0.55, 0.22, dx + doorW / 2 + 0.08, 0.55, DOCK_WALL_Z + 0.24, MAT.orange);
+        cursor = dx + doorW / 2;
+      });
+      if (xMax > cursor) {
+        const len = xMax - cursor;
+        addBox(len, wallH, wallT, cursor + len / 2, wallH / 2, DOCK_WALL_Z, MAT.wall);
+      }
+
+      // Dock vehicles: Doors 0 & 2 -> Parcel Vans; Doors 1 & 3 -> Box Trailers (rear doors open)
+      DOOR_X.forEach((dx, i) => {
+        const isVan = i % 2 === 0;
+        if (isVan) {
+          // Parcel Van backed up to Z = 7.45 (extends to Z = 13.8)
+          const bodyW = 2.25, bodyH = 2.35, bodyL = 4.60, floorY = 0.55;
+          const zRear = DOCK_WALL_Z + 0.30;
+          const zMid = zRear + bodyL / 2;
+          // Floor, roof, left, right, front bulkhead (open rear -Z so cages roll straight inside!)
+          addBox(bodyW, 0.10, bodyL, dx, floorY, zMid, MAT.steel);
+          addBox(bodyW, 0.10, bodyL, dx, floorY + bodyH, zMid, MAT.vanBody);
+          addBox(0.08, bodyH, bodyL, dx - bodyW / 2, floorY + bodyH / 2, zMid, MAT.vanBody);
+          addBox(0.08, bodyH, bodyL, dx + bodyW / 2, floorY + bodyH / 2, zMid, MAT.vanBody);
+          addBox(bodyW, bodyH, 0.10, dx, floorY + bodyH / 2, zRear + bodyL, MAT.vanBody);
+          // Open rear doors swung back against sides
+          addBox(0.06, bodyH - 0.15, 1.05, dx - bodyW / 2 - 0.08, floorY + bodyH / 2, zRear + 0.55, MAT.vanBody);
+          addBox(0.06, bodyH - 0.15, 1.05, dx + bodyW / 2 + 0.08, floorY + bodyH / 2, zRear + 0.55, MAT.vanBody);
+          // Van cab facing +Z
+          addBox(2.05, 1.65, 1.65, dx, floorY + 0.82, zRear + bodyL + 0.85, MAT.vanBody);
+          addBox(1.85, 0.65, 0.10, dx, floorY + 1.25, zRear + bodyL + 1.68, MAT.cabGlass);
+          // Wheels
+          [-1.05, 1.05].forEach((wx) => {
+            [zRear + 1.1, zRear + bodyL + 0.85].forEach((wz) => {
+              const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.24, 14), MAT.tire);
+              wh.rotation.z = Math.PI / 2;
+              wh.position.set(dx + wx, 0.36, wz);
+              scene.add(wh);
+            });
+          });
+        } else {
+          // Box Trailer backed up to Z = 7.45 (extends to Z = 19.6)
+          const bodyW = 2.55, bodyH = 2.75, bodyL = 12.0, floorY = 0.65;
+          const zRear = DOCK_WALL_Z + 0.30;
+          const zMid = zRear + bodyL / 2;
+          addBox(bodyW, 0.14, bodyL, dx, floorY, zMid, MAT.steel);
+          addBox(bodyW, 0.12, bodyL, dx, floorY + bodyH, zMid, MAT.trailerBody);
+          addBox(0.10, bodyH, bodyL, dx - bodyW / 2, floorY + bodyH / 2, zMid, MAT.trailerBody);
+          addBox(0.10, bodyH, bodyL, dx + bodyW / 2, floorY + bodyH / 2, zMid, MAT.trailerBody);
+          addBox(bodyW, bodyH, 0.12, dx, floorY + bodyH / 2, zRear + bodyL, MAT.trailerBody);
+          // Open rear trailer doors swung out flat against sides
+          addBox(0.07, bodyH - 0.15, 1.20, dx - bodyW / 2 - 0.10, floorY + bodyH / 2, zRear + 0.65, MAT.trailerBody);
+          addBox(0.07, bodyH - 0.15, 1.20, dx + bodyW / 2 + 0.10, floorY + bodyH / 2, zRear + 0.65, MAT.trailerBody);
+          // Trailer tandem axles & landing legs
+          [-1.18, 1.18].forEach((wx) => {
+            [zRear + 2.2, zRear + 3.5].forEach((wz) => {
+              const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.28, 14), MAT.tire);
+              wh.rotation.z = Math.PI / 2;
+              wh.position.set(dx + wx, 0.45, wz);
+              scene.add(wh);
+            });
+          });
+          addBox(0.14, floorY, 0.14, dx - 0.95, floorY / 2, zRear + 9.2, MAT.steel);
+          addBox(0.14, floorY, 0.14, dx + 0.95, floorY / 2, zRear + 9.2, MAT.steel);
+        }
+      });
+
+      // Yellow Pallet Jack (#E8C400) parked neatly beside cage 2 at (11.6, 0, 4.75)
+      const jack = new THREE.Group();
+      jack.position.set(11.6, 0, 4.75);
+      jack.rotation.y = 0.25;
+      // Twin forks
+      addBox(1.15, 0.06, 0.16, 0.35, 0.08, -0.22, MAT.yellowJack, jack);
+      addBox(1.15, 0.06, 0.16, 0.35, 0.08,  0.22, MAT.yellowJack, jack);
+      // Fork tip rollers
+      addBox(0.08, 0.06, 0.14, 0.88, 0.035, -0.22, MAT.tire, jack);
+      addBox(0.08, 0.06, 0.14, 0.88, 0.035,  0.22, MAT.tire, jack);
+      // Pump housing & steer wheels
+      addBox(0.32, 0.42, 0.54, -0.32, 0.26, 0, MAT.yellowJack, jack);
+      addBox(0.14, 0.14, 0.20, -0.34, 0.07, 0, MAT.tire, jack);
+      // Tiller handle & loop grip
+      const handle = addBox(0.05, 0.95, 0.05, -0.46, 0.85, 0, MAT.steel, jack);
+      handle.rotation.z = 0.25;
+      addBox(0.05, 0.05, 0.28, -0.58, 1.30, 0, MAT.shoeDark, jack);
+      scene.add(jack);
+    }
+    buildEastDock();
+
+    // -------------------------------------------------------------------------
+    // 8. PARCEL POOL (MIXED KRAFT BOXES & WHITE MAILERS + WHITE LABEL + LANE TAG)
+    // -------------------------------------------------------------------------
+    const MAX_PARCELS = 56;
+    const PARCEL_SHAPES = [
+      { type: 'box',    w: 0.46, h: 0.30, d: 0.36, mat: MAT.cartonA },
+      { type: 'box',    w: 0.36, h: 0.24, d: 0.28, mat: MAT.cartonB },
+      { type: 'box',    w: 0.28, h: 0.20, d: 0.24, mat: MAT.cartonA },
+      { type: 'mailer', w: 0.34, h: 0.065, d: 0.26, mat: MAT.mailerWhite },
+      { type: 'box',    w: 0.42, h: 0.28, d: 0.32, mat: MAT.cartonB },
+      { type: 'mailer', w: 0.26, h: 0.055, d: 0.21, mat: MAT.mailerWhite },
+    ];
+
+    // 6 neatly arranged non-overlapping stack slots inside a 1.20 x 0.80 m roll cage
+    const CAGE_SLOTS = [
+      { x: -0.30, y: 0.165, z:  0.14 },
+      { x:  0.30, y: 0.165, z:  0.14 },
+      { x: -0.30, y: 0.165, z: -0.18 },
+      { x:  0.30, y: 0.165, z: -0.18 },
+      { x: -0.26, y: 0.475, z:  0.10 },
+      { x:  0.26, y: 0.475, z:  0.10 },
+    ];
+
+    const parcels = [];
+
+    function createParcelEntity(id) {
+      const shape = PARCEL_SHAPES[id % PARCEL_SHAPES.length];
+      const grp = new THREE.Group();
+      const bodyMat = shape.mat.clone();
+      const body = addBox(shape.w, shape.h, shape.d, 0, shape.h / 2, 0, bodyMat, grp);
+
+      // White shipping label on top
+      const lblMat = MAT.labelWhite.clone();
+      addBox(shape.w * 0.44, 0.006, shape.d * 0.42, -shape.w * 0.12, shape.h + 0.003, 0, lblMat, grp);
+
+      // Coloured lane tag on top
+      const tagMat = LANE_MATS[0].clone();
+      const tag = addBox(shape.w * 0.22, 0.008, shape.d * 0.36, shape.w * 0.24, shape.h + 0.004, 0, tagMat, grp);
+
+      // Subtle mint highlight edges (only shown when Highlight dropdown selects this parcel's lane)
+      const hlEdges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(shape.w + 0.05, shape.h + 0.05, shape.d + 0.05)),
+        MAT.highlightRing
+      );
+      hlEdges.position.y = shape.h / 2;
+      hlEdges.visible = false;
+      grp.add(hlEdges);
+
+      grp.visible = false;
+      scene.add(grp);
+
+      return {
+        id,
+        grp,
+        bodyMat,
+        lblMat,
+        tagMat,
+        hlEdges,
+        w: shape.w,
+        h: shape.h,
+        d: shape.d,
+        state: 'idle', // 'induction' | 'sorter' | 'diverting' | 'chute' | 'cage' | 'recirc_out' | 'recirc_west' | 'recirc_in'
+        lane: 0,
+        x: -7.6,
+        y: CONV_Y,
+        z: 0,
+        rotY: 0,
+        divertProg: 0,
+        chuteDist: 0,
+        recircCount: 0,
+        forceMissFirstPass: false,
+        cageSlot: 0,
+        scanned: false,
+      };
+    }
+
+    for (let i = 0; i < MAX_PARCELS; i++) {
+      parcels.push(createParcelEntity(i));
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. 3D PROJECTED LABELS (8 EXACT LABELS, OVERLAP AVOIDANCE)
+    // -------------------------------------------------------------------------
+    const labelsLayer = document.getElementById('labels-layer');
+    const labelItems = [
+      { text: 'Induction',            pos: new THREE.Vector3(-5.5, 1.65, 0.0) },
+      { text: 'Scanner arch',         pos: new THREE.Vector3(-0.95, 2.55, 0.0) },
+      { text: 'Sliding-shoe sorter',  pos: new THREE.Vector3(14.5, 1.80, -0.3) },
+      { text: 'Shoes',                pos: new THREE.Vector3(6.0, 1.35, -0.55) },
+      { text: 'Outbound lanes (8)',   pos: new THREE.Vector3(14.8, 1.45, 1.9) },
+      { text: 'Parcel cages',         pos: new THREE.Vector3(20.5, 2.15, 3.2) },
+      { text: 'Recirculation',        pos: new THREE.Vector3(15.0, 1.55, RECIRC_Z) },
+      { text: 'East dock',            pos: new THREE.Vector3(18.5, 4.35, DOCK_WALL_Z) },
+    ];
+
+    labelItems.forEach((item) => {
+      const el = document.createElement('div');
+      el.className = 'part-label';
+      el.textContent = item.text;
+      labelsLayer.appendChild(el);
+      item.el = el;
+      item.x = 0;
+      item.y = 0;
+      item.visible = true;
+    });
+
+    function updateLabels() {
+      if (!sim.showLabels) {
+        labelsLayer.style.display = 'none';
+        return;
+      }
+      labelsLayer.style.display = 'block';
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const proj = new THREE.Vector3();
+
+      labelItems.forEach((item) => {
+        proj.copy(item.pos).project(camera);
+        if (proj.z > 1) {
+          item.visible = false;
+          item.el.style.display = 'none';
+        } else {
+          item.visible = true;
+          item.el.style.display = 'block';
+          item.x = (proj.x * 0.5 + 0.5) * w;
+          item.y = (-proj.y * 0.5 + 0.5) * h;
+        }
+      });
+
+      const padX = 8, padY = 6;
+      for (let iter = 0; iter < 6; iter++) {
+        for (let i = 0; i < labelItems.length; i++) {
+          const a = labelItems[i];
+          if (!a.visible) continue;
+          const aw = a.el.offsetWidth + padX;
+          const ah = a.el.offsetHeight + padY;
+          for (let j = i + 1; j < labelItems.length; j++) {
+            const b = labelItems[j];
+            if (!b.visible) continue;
+            const bw = b.el.offsetWidth + padX;
+            const bh = b.el.offsetHeight + padY;
+
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minX = (aw + bw) * 0.5;
+            const minY = (ah + bh) * 0.5;
+
+            if (Math.abs(dx) < minX && Math.abs(dy) < minY) {
+              const overlapX = minX - Math.abs(dx);
+              const overlapY = minY - Math.abs(dy);
+              if (overlapY < overlapX) {
+                const shift = (dy >= 0 ? 1 : -1) * overlapY * 0.52;
+                a.y -= shift;
+                b.y += shift;
+              } else {
+                const shift = (dx >= 0 ? 1 : -1) * overlapX * 0.52;
+                a.x -= shift;
+                b.x += shift;
+              }
+            }
+          }
+        }
+      }
+
+      labelItems.forEach((item) => {
+        if (item.visible) {
+          item.el.style.left = `${item.x}px`;
+          item.el.style.top = `${item.y}px`;
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. SIMULATION STATE & UI CONTROLS
+    // -------------------------------------------------------------------------
+    const sim = {
+      playing: true,
+      speed: 1.0,
+      time: 0.0,
+      showLabels: true,
+      lanesActive: 8,
+      highlightLane: -1,
+      sortedCount: 0,
+      recircCount: 0,
+      spawnTimer: 0.0,
+      spawnSeq: 0,
+      scanFlash: 0.0,
+    };
+
+    const timeBadge = document.getElementById('time-badge');
+    const cntSorted = document.getElementById('cnt-sorted');
+    const cntRecirc = document.getElementById('cnt-recirc');
+    const btnPlay = document.getElementById('btn-play');
+    const btnStep = document.getElementById('btn-step');
+    const btnResetView = document.getElementById('btn-reset-view');
+    const btnLabels = document.getElementById('btn-labels');
+    const rngLanes = document.getElementById('rng-lanes');
+    const valLanes = document.getElementById('val-lanes');
+    const selHighlight = document.getElementById('sel-highlight');
+
+    function updateLaneMarkers() {
+      for (let k = 0; k < NUM_LANES; k++) {
+        const active = k < sim.lanesActive;
+        laneMarkerMeshes[k].material = active ? LANE_MATS[k] : MAT.laneInactive;
+      }
+    }
+
+    function applyParcelHighlight(p) {
+      const hl = sim.highlightLane;
+      const isMatch = hl === -1 || p.lane === hl;
+      const faded = hl !== -1 && !isMatch;
+      p.bodyMat.transparent = faded;
+      p.bodyMat.opacity = faded ? 0.22 : 1.0;
+      p.lblMat.transparent = faded;
+      p.lblMat.opacity = faded ? 0.22 : 1.0;
+      p.tagMat.transparent = faded;
+      p.tagMat.opacity = faded ? 0.22 : 1.0;
+      p.hlEdges.visible = (hl !== -1 && isMatch && p.state !== 'idle');
+    }
+
+    btnPlay.addEventListener('click', () => {
+      sim.playing = !sim.playing;
+      btnPlay.textContent = sim.playing ? 'Pause' : 'Play';
+      btnPlay.classList.toggle('active', sim.playing);
+    });
+
+    btnStep.addEventListener('click', () => {
+      // Advance cleanly by 2.4 s (one full parcel induction & divert step) in fixed substeps
+      const steps = 48;
+      const subDt = 2.4 / steps;
+      for (let i = 0; i < steps; i++) stepSimulation(subDt);
+    });
+
+    btnResetView.addEventListener('click', () => {
+      camera.position.copy(DEFAULT_CAM_POS);
+      controls.target.copy(DEFAULT_CAM_TARGET);
+      controls.update();
+    });
+
+    document.querySelectorAll('.btn-speed').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sim.speed = parseFloat(btn.dataset.speed);
+        document.querySelectorAll('.btn-speed').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    rngLanes.addEventListener('input', () => {
+      sim.lanesActive = parseInt(rngLanes.value, 10);
+      valLanes.textContent = sim.lanesActive;
+      updateLaneMarkers();
+    });
+
+    selHighlight.addEventListener('change', () => {
+      sim.highlightLane = parseInt(selHighlight.value, 10);
+      parcels.forEach(applyParcelHighlight);
+    });
+
+    btnLabels.addEventListener('click', () => {
+      sim.showLabels = !sim.showLabels;
+      btnLabels.classList.toggle('active', sim.showLabels);
+    });
+
+    updateLaneMarkers();
+
+    // -------------------------------------------------------------------------
+    // 11. SIMULATION LOGIC (PARCELS, DIVERTING, RECIRCULATION, CAGE ROLL-OUT)
+    // -------------------------------------------------------------------------
+    function lerp(a, b, t) {
+      return a + (b - a) * Math.max(0, Math.min(1, t));
+    }
+
+    function smoothstep(t) {
+      const c = Math.max(0, Math.min(1, t));
+      return c * c * (3 - 2 * c);
+    }
+
+    function isInductionEntryClear() {
+      for (let i = 0; i < parcels.length; i++) {
+        const p = parcels[i];
+        if (p.state === 'induction' && p.x < -6.3) return false;
+      }
+      return true;
+    }
+
+    function isMergeZoneClear() {
+      for (let i = 0; i < parcels.length; i++) {
+        const p = parcels[i];
+        if ((p.state === 'induction' || p.state === 'sorter') && p.x > -3.1 && p.x < -1.2) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function spawnParcel() {
+      const p = parcels.find((item) => item.state === 'idle');
+      if (!p) return;
+
+      const seq = sim.spawnSeq++;
+      // Assign to an active lane in a balanced order
+      p.lane = seq % sim.lanesActive;
+      p.tagMat.color.setHex(LANE_HEX[p.lane]);
+      p.state = 'induction';
+      p.x = -7.55;
+      p.y = CONV_Y;
+      p.z = 0;
+      p.rotY = 0;
+      p.divertProg = 0;
+      p.chuteDist = 0;
+      p.recircCount = 0;
+      // Every 7th parcel simulates a first-pass miss/no-read so recirculation is regularly demonstrated
+      p.forceMissFirstPass = (seq % 7 === 5);
+      p.scanned = false;
+      p.grp.visible = true;
+      applyParcelHighlight(p);
+    }
+
+    function stepSimulation(dt) {
+      sim.time += dt;
+      sim.scanFlash = Math.max(0, sim.scanFlash - dt * 3.8);
+
+      // 1. Spawn parcels with guaranteed gap
+      sim.spawnTimer += dt;
+      if (sim.spawnTimer >= 1.15 && isInductionEntryClear()) {
+        spawnParcel();
+        sim.spawnTimer = 0;
+      }
+
+      // 2. Update each parcel
+      for (let i = 0; i < parcels.length; i++) {
+        const p = parcels[i];
+        if (p.state === 'idle') continue;
+
+        if (p.state === 'induction') {
+          // Slightly faster on gapping belt (-3.2 to 0.0) to widen gap before sorter
+          const spd = p.x < -3.2 ? 1.55 : 2.15;
+          p.x += spd * dt;
+          p.y = CONV_Y;
+          p.z = 0;
+          p.rotY = 0;
+
+          if (!p.scanned && p.x >= -0.95) {
+            p.scanned = true;
+            sim.scanFlash = 1.0;
+          }
+          if (p.x >= 0.0) {
+            p.state = 'sorter';
+          }
+        } else if (p.state === 'sorter') {
+          p.x += SORTER_SPEED * dt;
+          p.y = CONV_Y;
+          p.z = 0;
+          p.rotY = 0;
+
+          // Check if reaching assigned lane's divert trigger
+          const divertStartX = LANE_X[p.lane] - 0.90;
+          const cage = laneCages[p.lane];
+          const laneIsOpen = (p.lane < sim.lanesActive) && !cage.swapping && cage.count < CAGE_SLOTS.length;
+
+          if (p.x >= divertStartX && p.x < divertStartX + 0.55) {
+            if (laneIsOpen && !p.forceMissFirstPass) {
+              p.state = 'diverting';
+              p.divertProg = 0;
+            }
+          }
+
+          // Reached end of sorter without diverting -> Recirculate!
+          if (p.x >= 30.35) {
+            p.x = 30.35;
+            p.state = 'recirc_out';
+            p.recircCount++;
+            p.forceMissFirstPass = false;
+            // Re-target to an active lane if its old lane was disabled
+            if (p.lane >= sim.lanesActive) {
+              p.lane = p.id % sim.lanesActive;
+              p.tagMat.color.setHex(LANE_HEX[p.lane]);
+              applyParcelHighlight(p);
+            }
+            sim.recircCount++;
+          }
+        } else if (p.state === 'diverting') {
+          // Sliding shoes push parcel diagonally at 30 deg across the sorter onto chute entry
+          p.x += SORTER_SPEED * dt;
+          const startX = LANE_X[p.lane] - 0.90;
+          const travelX = p.x - startX;
+          const totalDivertX = 0.90; // reaches LANE_X[p.lane]
+          const prog = Math.min(1.0, travelX / totalDivertX);
+          p.divertProg = prog;
+          p.z = lerp(0.0, 0.52, prog);
+          p.y = CONV_Y;
+          p.rotY = -CHUTE_ANGLE * prog;
+
+          if (prog >= 1.0) {
+            p.state = 'chute';
+            p.chuteDist = 0.0;
+          }
+        } else if (p.state === 'chute') {
+          // Roll down 4 m gravity roller chute (30 deg angle, 5 deg downward slope)
+          p.chuteDist += 1.95 * dt;
+          const d = Math.min(CHUTE_LEN + 0.35, p.chuteDist);
+          p.x = LANE_X[p.lane] + d * CHUTE_DIR_X;
+          p.z = 0.52 + d * CHUTE_DIR_Z;
+          p.y = CONV_Y - Math.min(CHUTE_LEN, d) * Math.sin(CHUTE_SLOPE);
+          p.rotY = -CHUTE_ANGLE;
+
+          if (p.chuteDist >= CHUTE_LEN + 0.32) {
+            const cage = laneCages[p.lane];
+            if (!cage.swapping && cage.count < CAGE_SLOTS.length) {
+              p.state = 'cage';
+              p.cageSlot = cage.count;
+              cage.count++;
+              cage.parcelsInCage.push(p);
+              sim.sortedCount++;
+
+              if (cage.count >= CAGE_SLOTS.length) {
+                cage.swapping = true;
+                cage.swapTimer = 0.0;
+              }
+            } else {
+              // Fallback safety: return to idle if cage just started swapping
+              p.state = 'idle';
+              p.grp.visible = false;
+            }
+          }
+        } else if (p.state === 'recirc_out') {
+          p.z -= 1.80 * dt;
+          p.x = 30.35;
+          p.y = CONV_Y;
+          p.rotY = 0;
+          if (p.z <= RECIRC_Z) {
+            p.z = RECIRC_Z;
+            p.state = 'recirc_west';
+          }
+        } else if (p.state === 'recirc_west') {
+          // Keep gap from parcel ahead on recirculation belt
+          let blocked = false;
+          for (let j = 0; j < parcels.length; j++) {
+            const o = parcels[j];
+            if (o !== p && o.state === 'recirc_west' && o.x < p.x && p.x - o.x < 1.15) {
+              blocked = true;
+              break;
+            }
+          }
+          if (!blocked) p.x -= 2.20 * dt;
+          p.z = RECIRC_Z;
+          p.y = CONV_Y;
+          if (p.x <= RECIRC_X_END) {
+            p.x = RECIRC_X_END;
+            p.state = 'recirc_in';
+          }
+        } else if (p.state === 'recirc_in') {
+          // Wait at merge entry if main induction has a parcel passing
+          if (p.z < -0.90 || isMergeZoneClear()) {
+            p.z += 1.75 * dt;
+          }
+          p.x = RECIRC_X_END;
+          p.y = CONV_Y;
+          if (p.z >= 0.0) {
+            p.z = 0.0;
+            p.scanned = false;
+            p.state = 'induction';
+          }
+        }
+      }
+
+      // 3. Update full cages rolling on their own into East dock vehicles & spare cage replacement
+      for (let k = 0; k < NUM_LANES; k++) {
+        const c = laneCages[k];
+        if (!c.swapping) {
+          c.mainCage.position.set(c.homeX, 0, c.homeZ);
+          c.spareCage.visible = false;
+        } else {
+          c.swapTimer += dt;
+          const st = c.swapTimer;
+          const totalSwap = 7.5;
+
+          // Main full cage path: (homeX, homeZ) -> (doorX, 5.4) -> through dock door (doorX, 9.6)
+          if (st < 2.2) {
+            const u = smoothstep(st / 2.2);
+            c.mainCage.position.set(lerp(c.homeX, c.doorX, u), 0, lerp(c.homeZ, 5.4, u));
+          } else if (st < 4.8) {
+            const u = smoothstep((st - 2.2) / 2.6);
+            c.mainCage.position.set(c.doorX, 0, lerp(5.4, 9.8, u));
+          } else {
+            c.mainCage.visible = false;
+          }
+
+          // Empty replacement cage rolls in from side staging (homeX + 1.4, 5.8) -> (homeX, homeZ)
+          if (st >= 2.6) {
+            c.spareCage.visible = true;
+            const u = smoothstep((st - 2.6) / 3.2);
+            c.spareCage.position.set(lerp(c.homeX + 1.1, c.homeX, u), 0, lerp(5.8, c.homeZ, u));
+          }
+
+          if (st >= totalSwap) {
+            // Release parcels inside departed cage back to idle pool
+            c.parcelsInCage.forEach((p) => {
+              p.state = 'idle';
+              p.grp.visible = false;
+            });
+            c.parcelsInCage = [];
+            c.count = 0;
+            c.swapping = false;
+            c.swapTimer = 0;
+            c.mainCage.visible = true;
+            c.mainCage.position.set(c.homeX, 0, c.homeZ);
+            c.spareCage.visible = false;
+          }
+        }
+
+        // Sync parcels riding inside this cage
+        for (let m = 0; m < c.parcelsInCage.length; m++) {
+          const p = c.parcelsInCage[m];
+          const sl = CAGE_SLOTS[p.cageSlot];
+          p.x = c.mainCage.position.x + sl.x;
+          p.y = sl.y;
+          p.z = c.mainCage.position.z + sl.z;
+          p.rotY = 0;
+          p.grp.visible = c.mainCage.visible;
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. RENDER VISUAL SYNC (SLATS, SLIDING-SHOE WAVE, BELTS, PARCELS)
+    // -------------------------------------------------------------------------
+    const dummy = new THREE.Object3D();
+
+    function syncVisuals() {
+      timeBadge.textContent = `${sim.time.toFixed(1).padStart(5, '0')}s`;
+      cntSorted.textContent = sim.sortedCount;
+      cntRecirc.textContent = sim.recircCount;
+
+      // Scanner arch green blink
+      MAT.scanLamp.emissiveIntensity = 0.08 + sim.scanFlash * 0.92;
+
+      // Update parcel meshes
+      for (let i = 0; i < parcels.length; i++) {
+        const p = parcels[i];
+        if (!p.grp.visible) continue;
+        p.grp.position.set(p.x, p.y, p.z);
+        p.grp.rotation.y = p.rotY;
+      }
+
+      // Collect currently diverting parcels so the sliding shoes form an exact diagonal wave behind each one
+      const activeDiverts = [];
+      for (let i = 0; i < parcels.length; i++) {
+        const p = parcels[i];
+        if (p.state === 'diverting') {
+          activeDiverts.push(p);
+        }
+      }
+
+      // Update 150 top slats + 150 underside slats & 300 sliding shoes
+      const offset = (sim.time * SORTER_SPEED) % SLAT_PITCH;
+      for (let i = 0; i < SLAT_COUNT; i++) {
+        // --- TOP RUN (moving +X, Y = 0.884 so top surface is exactly 0.90) ---
+        const xTop = i * SLAT_PITCH + offset;
+        dummy.position.set(xTop, CONV_Y - 0.016, 0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        slatInstMesh.setMatrixAt(i, dummy.matrix);
+
+        // Compute top-run shoe lateral Z position:
+        // Rests at SHOE_REST_Z (-0.39). Slides smoothly across behind any diverting parcel!
+        let shoeZ = SHOE_REST_Z;
+        for (let d = 0; d < activeDiverts.length; d++) {
+          const dp = activeDiverts[d];
+          const dx = xTop - dp.x;
+          if (Math.abs(dx) < 0.48) {
+            // Keep shoe flush against the -Z side of the parcel as it moves across
+            const targetZ = Math.max(SHOE_REST_Z, Math.min(SHOE_DIVERT_Z, dp.z - dp.d * 0.5 - 0.09));
+            if (targetZ > shoeZ) shoeZ = targetZ;
+          }
+        }
+
+        dummy.position.set(xTop, CONV_Y + 0.038, shoeZ);
+        dummy.updateMatrix();
+        shoeInstMesh.setMatrixAt(i, dummy.matrix);
+
+        // --- UNDERSIDE RETURN RUN (moving -X, Y = 0.616; shoes return smoothly to left edge) ---
+        const xBot = SORTER_LEN - (i * SLAT_PITCH + offset);
+        dummy.position.set(xBot, 0.616, 0);
+        dummy.updateMatrix();
+        slatInstMesh.setMatrixAt(SLAT_COUNT + i, dummy.matrix);
+
+        // Diagonal return guide on underside smoothly returns shoes from +0.25 back to SHOE_REST_Z
+        const retProg = smoothstep((SORTER_LEN - xBot) / 8.0);
+        const botShoeZ = lerp(0.24, SHOE_REST_Z, retProg);
+        dummy.position.set(xBot, 0.565, botShoeZ);
+        dummy.updateMatrix();
+        shoeInstMesh.setMatrixAt(SLAT_COUNT + i, dummy.matrix);
+      }
+      slatInstMesh.instanceMatrix.needsUpdate = true;
+      shoeInstMesh.instanceMatrix.needsUpdate = true;
+
+      // Animate instanced belt slats on induction & recirculation belts
+      for (let g = 0; g < beltSlatSets.length; g++) {
+        const b = beltSlatSets[g];
+        const pitch = b.len / b.slatCount;
+        const shift = ((sim.time * 1.65 * b.dirSign) % pitch + pitch) % pitch;
+        for (let i = 0; i < b.slatCount; i++) {
+          const f = (i * pitch + shift) / b.len;
+          dummy.position.set(
+            b.x1 + (b.x2 - b.x1) * f,
+            b.yTop + 0.002,
+            b.z1 + (b.z2 - b.z1) * f
+          );
+          dummy.updateMatrix();
+          b.slats.setMatrixAt(i, dummy.matrix);
+        }
+        b.slats.instanceMatrix.needsUpdate = true;
+      }
+
+      if (camera.position.y < 0.7) camera.position.y = 0.7;
+      if (controls.target.y < 0.2) controls.target.y = 0.2;
+    }
+
+    // Pre-warm 14 seconds of simulation so the sorter opens lively and populated
+    for (let w = 0; w < 280; w++) {
+      stepSimulation(0.05);
+    }
+
+    // -------------------------------------------------------------------------
+    // 13. MAIN LOOP & RESIZE
+    // -------------------------------------------------------------------------
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min((now - lastTime) / 1000, 0.08);
+      lastTime = now;
+
+      if (sim.playing) {
+        const totalDt = rawDt * sim.speed;
+        const subSteps = Math.max(1, Math.ceil(totalDt / 0.025));
+        const subDt = totalDt / subSteps;
+        for (let s = 0; s < subSteps; s++) {
+          stepSimulation(subDt);
+        }
+      }
+
+      syncVisuals();
+      controls.update();
+      renderer.render(scene, camera);
+      updateLabels();
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => {
+      lastTime = performance.now();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
