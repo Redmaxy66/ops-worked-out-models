@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ops, Worked Out · AMR Forklift &amp; Charger</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #F4F5F7;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #1F2933;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Top-left Control Panel (compact HUD matching Prompts 1-3) */
+    #control-panel {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      width: 215px;
+      max-width: calc(100vw - 28px);
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #D5D9DE;
+      border-radius: 9px;
+      box-shadow: 0 4px 14px rgba(31, 41, 51, 0.08);
+      padding: 9px 11px;
+      font-size: 12px;
+      line-height: 1.3;
+      z-index: 20;
+      user-select: none;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1F2933;
+      letter-spacing: -0.01em;
+    }
+
+    .cycle-readout {
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+      color: #52606D;
+      background: #F4F5F7;
+      padding: 1px 5px;
+      border-radius: 5px;
+      border: 1px solid #E4E7EB;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+
+    .btn {
+      flex: 1;
+      appearance: none;
+      background: #FFFFFF;
+      border: 1px solid #CBD2D9;
+      border-radius: 6px;
+      padding: 4px 5px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #1F2933;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      text-align: center;
+    }
+
+    .btn:hover {
+      background: #F4F5F7;
+      border-color: #9AA5B1;
+    }
+
+    .btn:active {
+      background: #E4E7EB;
+    }
+
+    .btn.active {
+      background: #1F2933;
+      border-color: #1F2933;
+      color: #FFFFFF;
+    }
+
+    .divider {
+      height: 1px;
+      background: #E4E7EB;
+      margin: 7px 0;
+    }
+
+    .section-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      font-size: 12px;
+      color: #3E4C59;
+    }
+
+    .section-value {
+      font-weight: 600;
+      color: #1F2933;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 12px;
+      color: #3E4C59;
+    }
+
+    .pill-toggle {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid #CBD2D9;
+      background: #F4F5F7;
+      color: #52606D;
+      cursor: pointer;
+      min-width: 46px;
+      text-align: center;
+    }
+
+    .pill-toggle.on {
+      background: #1FB37A;
+      border-color: #189665;
+      color: #FFFFFF;
+    }
+
+    .metrics-box {
+      background: #F4F5F7;
+      border: 1px solid #D5D9DE;
+      border-radius: 6px;
+      padding: 6px 7px;
+      font-size: 10.8px;
+      line-height: 1.42;
+      color: #3E4C59;
+      margin-top: 4px;
+    }
+
+    .metrics-box strong {
+      color: #1F2933;
+      font-weight: 600;
+    }
+
+    .nav-hint {
+      font-size: 10.5px;
+      color: #616E7C;
+      text-align: center;
+      line-height: 1.35;
+      margin-top: 2px;
+    }
+
+    /* 3D Labels Overlay */
+    #labels-svg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    #labels-container {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 11;
+    }
+
+    .scene-label {
+      position: absolute;
+      top: 0;
+      left: 0;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid #CBD2D9;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #1F2933;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(31, 41, 51, 0.08);
+      transform: translate3d(-9999px, -9999px, 0);
+      will-change: transform;
+    }
+
+    /* Bottom-right Footer */
+    #footer {
+      position: fixed;
+      right: 16px;
+      bottom: 14px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid #D5D9DE;
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 12px;
+      color: #52606D;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    @media (max-width: 640px) {
+      #control-panel {
+        width: 200px;
+        padding: 8px 9px;
+        top: 10px;
+        left: 10px;
+      }
+      #footer {
+        right: 10px;
+        bottom: 10px;
+        font-size: 11px;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- 3D Label Leader Lines & Tags -->
+  <svg id="labels-svg"></svg>
+  <div id="labels-container"></div>
+
+  <!-- Top-left Control Panel -->
+  <div id="control-panel">
+    <div class="panel-header">
+      <span class="panel-title">AMR Forklift</span>
+      <span class="cycle-readout" id="cycle-readout">0 / 150 s</span>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn active" id="btn-play">Pause</button>
+      <button class="btn" id="btn-step">Step</button>
+      <button class="btn" id="btn-reset">Reset view</button>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn speed-btn" data-speed="0.5">0.5×</button>
+      <button class="btn speed-btn" data-speed="1">1×</button>
+      <button class="btn speed-btn" data-speed="2">2×</button>
+      <button class="btn speed-btn active" data-speed="4">4×</button>
+    </div>
+
+    <div class="toggle-row">
+      <span>3D Labels</span>
+      <button class="pill-toggle on" id="btn-labels">On</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="section-label">
+      <span>Robots working</span>
+      <span class="section-value" id="val-robots">2 active · 1 charging</span>
+    </div>
+    <div class="btn-row">
+      <button class="btn robot-btn" data-robots="1">1</button>
+      <button class="btn robot-btn active" data-robots="2">2</button>
+      <button class="btn robot-btn" data-robots="3">3</button>
+    </div>
+
+    <div class="metrics-box">
+      One way <strong>36 m</strong> · average <strong>0.8 m/s</strong> · pick <strong>30 s</strong> · drop <strong>30 s</strong> · round trip <strong>2.5 min</strong> · <strong>24 trips/hr</strong> per robot
+    </div>
+
+    <div class="divider"></div>
+    <div class="nav-hint">Left-drag: Rotate · Right-drag: Pan · Scroll: Zoom</div>
+  </div>
+
+  <!-- Bottom-right Footer -->
+  <div id="footer">Ops, Worked Out · S3E02 Inbound automation · Synthetic DC-2 data</div>
+
+  <script type="module">
+    /**
+     * =========================================================================
+     * OPS, WORKED OUT — AMR FORKLIFT & CHARGER
+     * =========================================================================
+     * Coordinate System: 1 unit = 1 metre, Y is up.
+     *   - Active Warehouse Zone: 40.0 m (X: -20.0..+20.0) × 12.0 m (Z: -6.0..+6.0)
+     *   - Staging Lane (left):   1.40 m wide (X: -19.2..-17.8), 8.00 m long (Z: -5.0..+3.0),
+     *                            marked with yellow floor tape, holding 3 stretch-wrapped
+     *                            timber pallets (1.20 × 1.00 × 0.15 m + 1.20 m kraft load).
+     *   - Check Infeed (right):  36.0 m away (X: +17.2..+19.6, Z = -0.85), 1.40 m wide
+     *                            powered roller conveyor, roller top at Y = 0.50 m.
+     *   - AMR Travel Lanes:      Two 1.60 m wide lanes in pale blue (#BFD4F2):
+     *                              Outbound (+X, loaded): Z = -0.85 m (-1.65..-0.05)
+     *                              Return   (-X, empty):  Z = +0.85 m (+0.05..+1.65)
+     *   - Pedestrian Walkway:    1.20 m wide in green (#9BE3B4) at Z = +2.35 m (+1.75..+2.95),
+     *                            separated from AMR lanes by a yellow line at Z = +1.70 m.
+     *   - Cross Aisle / Zebra:   At X = 0.00 m (2.00 m wide) crossing both AMR lanes.
+     *   - AMR Forklift (x3):     Counterbalanced driverless forklift, light grey body
+     *                            1.90 m long × 1.00 m wide, 2.20 m mast, 1.15 m forks,
+     *                            safety-orange stripes, top lidar puck, blue/green LEDs.
+     *                            Drives with forks trailing; reverses into pallets to pick/drop.
+     *   - Wall Charger Station:  Along far side wall (Z = -4.80 m, X = +3.5..+10.5 m) with
+     *                            wall-mounted charger cabinets and floor docking plates.
+     *   - Cycle Timing:          150.0 s (2.5 min) at 1× (default 4×):
+     *                              Pick 30 s + Outbound 45 s + Drop 30 s + Return 45 s.
+     * =========================================================================
+     */
+
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // -------------------------------------------------------------------------
+    // 1. CONSTANTS & DIMENSIONS
+    // -------------------------------------------------------------------------
+    const CYCLE_DURATION = 150.0; // 2.5 minutes at 1x
+    const OUTBOUND_Z = -0.85;     // Loaded lane (+X)
+    const RETURN_Z = 0.85;        // Empty return lane (-X)
+
+    const STAGING_X = -18.50;
+    const INFEED_X_START = 17.20;
+    const INFEED_X_END = 19.60;
+    const INFEED_W = 1.40;
+    const INFEED_Y = 0.50;
+
+    const PICK_APPROACH_X = -15.40;
+    const PICK_DOCK_X = -16.95;   // Forks (local -0.98..-2.13) center at X = -18.50
+    const DROP_APPROACH_X = 14.90;
+    const DROP_DOCK_X = 16.35;    // Reversed (yaw=PI): forks center at X = +17.90 over infeed
+
+    const CHARGER_WALL_Z = -4.85;
+    const CHARGER_BAYS_X = [4.80, 7.20, 9.60];
+
+    // -------------------------------------------------------------------------
+    // 2. SCENE, RENDERER, CAMERA & LIGHTING
+    // -------------------------------------------------------------------------
+    const containerEl = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xF4F5F7);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 200);
+    const DEFAULT_CAM_POS = new THREE.Vector3(-4.0, 12.8, 22.5);
+    const DEFAULT_CAM_TARGET = new THREE.Vector3(0.0, 0.8, -0.5);
+    camera.position.copy(DEFAULT_CAM_POS);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    containerEl.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(DEFAULT_CAM_TARGET);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.minDistance = 3.0;
+    controls.maxDistance = 58.0;
+    controls.update();
+
+    const hemiLight = new THREE.HemisphereLight(0xFFFFFF, 0xE6E8EB, 1.2);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xFFFFFF, 2.0);
+    dirLight.position.set(-16, 26, 20);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 6;
+    dirLight.shadow.camera.far = 75;
+    dirLight.shadow.camera.left = -24;
+    dirLight.shadow.camera.right = 24;
+    dirLight.shadow.camera.top = 16;
+    dirLight.shadow.camera.bottom = -16;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    // -------------------------------------------------------------------------
+    // 3. MATERIALS & PROCEDURAL CARTON TEXTURE
+    // -------------------------------------------------------------------------
+    function createCartonTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = 'rgba(130, 95, 60, 0.22)';
+      ctx.fillRect(0, 58, 128, 12);
+      ctx.strokeStyle = 'rgba(90, 65, 40, 0.20)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 124, 124);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const cartonTex = createCartonTexture();
+
+    const matFloor = new THREE.MeshStandardMaterial({ color: 0xE6E8EB, roughness: 0.85, metalness: 0.0 });
+    const matLaneBlue = new THREE.MeshStandardMaterial({ color: 0xBFD4F2, roughness: 0.82, metalness: 0.0 });
+    const matWalkGreen = new THREE.MeshStandardMaterial({ color: 0x9BE3B4, roughness: 0.82, metalness: 0.0 });
+    const matYellowTape = new THREE.MeshStandardMaterial({ color: 0xF5B700, roughness: 0.72, metalness: 0.02 });
+    const matZebraWhite = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.75, metalness: 0.0 });
+
+    const matFrame = new THREE.MeshStandardMaterial({ color: 0xC9CED3, roughness: 0.65, metalness: 0.15 });
+    const matSteel = new THREE.MeshStandardMaterial({ color: 0x8A939C, roughness: 0.60, metalness: 0.30 });
+    const matDarkSteel = new THREE.MeshStandardMaterial({ color: 0x4A5568, roughness: 0.65, metalness: 0.25 });
+    const matRoller = new THREE.MeshStandardMaterial({ color: 0xB8BEC5, roughness: 0.58, metalness: 0.32 });
+    const matOrange = new THREE.MeshStandardMaterial({ color: 0xF07C1B, roughness: 0.62, metalness: 0.10 });
+    const matRubber = new THREE.MeshStandardMaterial({ color: 0x2E343B, roughness: 0.85, metalness: 0.02 });
+    const matLidarLens = new THREE.MeshStandardMaterial({ color: 0x1F2933, roughness: 0.22, metalness: 0.35 });
+    const matTimber = new THREE.MeshStandardMaterial({ color: 0xA0763E, roughness: 0.80, metalness: 0.02 });
+    const matWall = new THREE.MeshStandardMaterial({ color: 0xDCE0E5, roughness: 0.78, metalness: 0.02 });
+    const matCartonA = new THREE.MeshStandardMaterial({ color: 0xC9A27A, map: cartonTex, roughness: 0.78, metalness: 0.0 });
+    const matCartonB = new THREE.MeshStandardMaterial({ color: 0xB58A5F, map: cartonTex, roughness: 0.78, metalness: 0.0 });
+    const matWrap = new THREE.MeshStandardMaterial({
+      color: 0xFFFFFF,
+      roughness: 0.18,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    });
+
+    // -------------------------------------------------------------------------
+    // 4. FLOOR, 1 M GRID, AMR LANES, WALKWAY, CROSSING & STAGING TAPE
+    // -------------------------------------------------------------------------
+    const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(140, 100), matFloor);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    const gridHelper = new THREE.GridHelper(60, 60, 0xD5D9DE, 0xD5D9DE);
+    gridHelper.position.set(0, 0.002, 0);
+    scene.add(gridHelper);
+
+    // Subtle boundary outline of the 40 m × 12 m active floor area
+    function addFloorRect(cx, cz, w, d, y, mat) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(cx, y, cz);
+      m.receiveShadow = true;
+      scene.add(m);
+      return m;
+    }
+
+    // Two 1.60 m wide pale-blue AMR lanes spanning between staging lane and check infeed (X = -17.4 .. +17.0)
+    const laneSpan = 34.4;
+    const laneMidX = -0.2;
+    addFloorRect(laneMidX, OUTBOUND_Z, laneSpan, 1.60, 0.004, matLaneBlue);
+    addFloorRect(laneMidX, RETURN_Z, laneSpan, 1.60, 0.004, matLaneBlue);
+
+    // Center dashed lane divider line at Z = 0.0
+    for (let dx = -16.5; dx <= 16.0; dx += 1.6) {
+      if (Math.abs(dx) < 1.2) continue; // keep crossing clean
+      addFloorRect(dx, 0.0, 0.80, 0.07, 0.006, matZebraWhite);
+    }
+
+    // Subtle directional chevrons painted in the AMR lanes (no text)
+    function addLaneChevron(x, z, dirSign) {
+      const shape = new THREE.Shape();
+      shape.moveTo(-0.30 * dirSign, -0.35);
+      shape.lineTo(0.20 * dirSign, 0.0);
+      shape.lineTo(-0.30 * dirSign, 0.35);
+      shape.lineTo(-0.10 * dirSign, 0.35);
+      shape.lineTo(0.40 * dirSign, 0.0);
+      shape.lineTo(-0.10 * dirSign, -0.35);
+      shape.closePath();
+      const geo = new THREE.ShapeGeometry(shape);
+      geo.rotateX(-Math.PI / 2);
+      const mesh = new THREE.Mesh(geo, matZebraWhite);
+      mesh.position.set(x, 0.006, z);
+      scene.add(mesh);
+    }
+    for (const cx of [-10.0, -4.5, 4.5, 10.0]) {
+      addLaneChevron(cx, OUTBOUND_Z, 1);
+      addLaneChevron(cx, RETURN_Z, -1);
+    }
+
+    // Green pedestrian walkway (1.20 m wide, Z = +1.75 .. +2.95) + yellow separator line (Z = +1.70)
+    addFloorRect(laneMidX, 2.35, laneSpan + 1.4, 1.20, 0.004, matWalkGreen);
+    addFloorRect(laneMidX, 1.70, laneSpan + 1.4, 0.10, 0.006, matYellowTape);
+
+    // Cross aisle continuation on far side (-Z) at X = 0.0
+    addFloorRect(0.0, -3.20, 1.80, 3.10, 0.004, matWalkGreen);
+
+    // Zebra crossing across both AMR lanes at X = 0.0 (2.0 m wide, Z = -1.65 .. +1.65)
+    for (let zz = -1.40; zz <= 1.41; zz += 0.40) {
+      addFloorRect(0.0, zz, 1.80, 0.20, 0.008, matZebraWhite);
+    }
+    // Yellow stop lines on each approach to the crossing
+    addFloorRect(-1.25, OUTBOUND_Z, 0.12, 1.50, 0.008, matYellowTape);
+    addFloorRect(1.25, RETURN_Z, 0.12, 1.50, 0.008, matYellowTape);
+
+    // Staging lane yellow floor tape border (1.40 m wide × 8.00 m long at X = -18.50, Z = -5.0..+3.0)
+    const stageLenZ = 8.00;
+    const stageMidZ = -1.00;
+    const stageW = 1.40;
+    const tapeW = 0.09;
+    addFloorRect(STAGING_X - stageW / 2, stageMidZ, tapeW, stageLenZ, 0.006, matYellowTape);
+    addFloorRect(STAGING_X + stageW / 2, stageMidZ, tapeW, stageLenZ, 0.006, matYellowTape);
+    addFloorRect(STAGING_X, stageMidZ - stageLenZ / 2, stageW + tapeW, tapeW, 0.006, matYellowTape);
+    addFloorRect(STAGING_X, stageMidZ + stageLenZ / 2, stageW + tapeW, tapeW, 0.006, matYellowTape);
+
+    // -------------------------------------------------------------------------
+    // 5. CHECK INFEED POWERED ROLLER CONVEYOR (RIGHT END, Y = 0.50 M)
+    // -------------------------------------------------------------------------
+    const infeedGroup = new THREE.Group();
+    scene.add(infeedGroup);
+
+    const infeedLen = INFEED_X_END - INFEED_X_START; // 2.40 m
+    const infeedMidX = (INFEED_X_START + INFEED_X_END) / 2;
+    const frameH = 0.12;
+
+    // Side rails
+    for (const side of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(infeedLen, frameH, 0.06), matFrame);
+      rail.position.set(infeedMidX, INFEED_Y - 0.025 - frameH / 2, OUTBOUND_Z + side * (INFEED_W / 2 + 0.03));
+      rail.castShadow = true;
+      rail.receiveShadow = true;
+      infeedGroup.add(rail);
+
+      // Low pallet guide lip
+      const guide = new THREE.Mesh(new THREE.BoxGeometry(infeedLen, 0.04, 0.025), matDarkSteel);
+      guide.position.set(infeedMidX, INFEED_Y + 0.02, OUTBOUND_Z + side * (INFEED_W / 2 + 0.04));
+      infeedGroup.add(guide);
+    }
+
+    // Orange end-stop plate at right end (+X)
+    const endStop = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.20, INFEED_W + 0.10), matOrange);
+    endStop.position.set(INFEED_X_END + 0.02, INFEED_Y + 0.05, OUTBOUND_Z);
+    endStop.castShadow = true;
+    infeedGroup.add(endStop);
+
+    // Side drive motor unit
+    const infeedMotor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.24), matSteel);
+    infeedMotor.position.set(INFEED_X_END - 0.35, INFEED_Y - 0.16, OUTBOUND_Z - INFEED_W / 2 - 0.16);
+    infeedMotor.castShadow = true;
+    infeedGroup.add(infeedMotor);
+
+    // Support legs (grey steel)
+    const infeedLegH = INFEED_Y - 0.025 - frameH;
+    for (const lx of [INFEED_X_START + 0.20, infeedMidX, INFEED_X_END - 0.20]) {
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.065, infeedLegH, 0.065), matSteel);
+        leg.position.set(lx, infeedLegH / 2, OUTBOUND_Z + side * (INFEED_W / 2 + 0.02));
+        leg.castShadow = true;
+        infeedGroup.add(leg);
+      }
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, INFEED_W + 0.04), matSteel);
+      cross.position.set(lx, 0.14, OUTBOUND_Z);
+      infeedGroup.add(cross);
+    }
+
+    // Instanced powered rollers (roller top at Y = 0.50 m)
+    const ROLLER_COUNT = 16;
+    const rollerGeo = new THREE.CylinderGeometry(0.032, 0.032, INFEED_W, 14);
+    rollerGeo.rotateX(Math.PI / 2);
+    const rollerInst = new THREE.InstancedMesh(rollerGeo, matRoller, ROLLER_COUNT);
+    rollerInst.castShadow = true;
+    rollerInst.receiveShadow = true;
+    rollerInst.frustumCulled = false;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < ROLLER_COUNT; i++) {
+      const rx = INFEED_X_START + 0.08 + i * ((infeedLen - 0.16) / (ROLLER_COUNT - 1));
+      dummy.position.set(rx, INFEED_Y - 0.032, OUTBOUND_Z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      rollerInst.setMatrixAt(i, dummy.matrix);
+    }
+    rollerInst.instanceMatrix.needsUpdate = true;
+    infeedGroup.add(rollerInst);
+
+    // -------------------------------------------------------------------------
+    // 6. WALL-MOUNTED CHARGER STATION & FLOOR PLATES (FAR SIDE, -Z)
+    // -------------------------------------------------------------------------
+    const chargerGroup = new THREE.Group();
+    scene.add(chargerGroup);
+
+    // Back wall segment behind the 3 charger bays
+    const chargerWall = new THREE.Mesh(new THREE.BoxGeometry(8.6, 2.8, 0.22), matWall);
+    chargerWall.position.set(7.2, 1.4, CHARGER_WALL_Z - 0.11);
+    chargerWall.castShadow = true;
+    chargerWall.receiveShadow = true;
+    chargerGroup.add(chargerWall);
+
+    const chargerLedMats = [];
+    for (let i = 0; i < CHARGER_BAYS_X.length; i++) {
+      const bx = CHARGER_BAYS_X[i];
+
+      // Floor docking steel plate
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.018, 2.40), matSteel);
+      plate.position.set(bx, 0.009, CHARGER_WALL_Z + 1.35);
+      plate.receiveShadow = true;
+      chargerGroup.add(plate);
+
+      // Yellow bay boundary lines
+      for (const side of [-1, 1]) {
+        addFloorRect(bx + side * 0.80, CHARGER_WALL_Z + 1.35, 0.06, 2.45, 0.006, matYellowTape);
+      }
+
+      // Wall-mounted charger cabinet
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.30), matFrame);
+      cab.position.set(bx, 1.35, CHARGER_WALL_Z + 0.15);
+      cab.castShadow = true;
+      chargerGroup.add(cab);
+
+      // Safety orange stripe on charger cabinet
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.69, 0.08, 0.31), matOrange);
+      stripe.position.set(bx, 1.66, CHARGER_WALL_Z + 0.15);
+      chargerGroup.add(stripe);
+
+      // Floor-level charging contact pad pedestal
+      const padBase = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.24), matDarkSteel);
+      padBase.position.set(bx, 0.17, CHARGER_WALL_Z + 0.18);
+      padBase.castShadow = true;
+      chargerGroup.add(padBase);
+
+      // Heavy cable conduit from wall cabinet down to contact pad
+      const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.72, 10), matDarkSteel);
+      conduit.position.set(bx, 0.62, CHARGER_WALL_Z + 0.12);
+      chargerGroup.add(conduit);
+
+      // Charger status indicator LED
+      const ledMat = new THREE.MeshStandardMaterial({
+        color: 0x1FB37A,
+        roughness: 0.35,
+        emissive: 0x1FB37A,
+        emissiveIntensity: 0.3,
+      });
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.02), ledMat);
+      led.position.set(bx, 1.50, CHARGER_WALL_Z + 0.31);
+      chargerGroup.add(led);
+      chargerLedMats.push(ledMat);
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. PALLET + STRETCH-WRAPPED KRAFT CARTON LOAD BUILDER
+    // -------------------------------------------------------------------------
+    function createPalletLoad(seedOffset = 0) {
+      const g = new THREE.Group();
+
+      // Timber pallet (1.20 m along X, 1.00 m along Z, 0.15 m high, bottom at Y = 0)
+      // 3 bottom boards
+      for (const dz of [-0.42, 0.0, 0.42]) {
+        const bot = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.022, 0.14), matTimber);
+        bot.position.set(0, 0.011, dz);
+        bot.receiveShadow = true;
+        g.add(bot);
+      }
+      // 9 spacer blocks (leaving clear fork entry openings along X at Z = ±0.28)
+      for (const dx of [-0.52, 0.0, 0.52]) {
+        for (const dz of [-0.42, 0.0, 0.42]) {
+          const blk = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.104, 0.14), matTimber);
+          blk.position.set(dx, 0.074, dz);
+          blk.castShadow = true;
+          g.add(blk);
+        }
+      }
+      // 5 top deck boards (top flush at Y = 0.15 m)
+      for (let i = 0; i < 5; i++) {
+        const dz = -0.42 + i * 0.21;
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.024, 0.15), matTimber);
+        top.position.set(0, 0.138, dz);
+        top.castShadow = true;
+        top.receiveShadow = true;
+        g.add(top);
+      }
+
+      // Kraft carton stack (1.20 m high: 4 layers × 0.30 m, 3 × 2 cartons per layer)
+      const cL = 0.38;
+      const cW = 0.46;
+      const cH = 0.296;
+      for (let layer = 0; layer < 4; layer++) {
+        for (let ix = 0; ix < 3; ix++) {
+          for (let iz = 0; iz < 2; iz++) {
+            const mat = ((layer + ix + iz + seedOffset) % 2 === 0) ? matCartonA : matCartonB;
+            const box = new THREE.Mesh(new THREE.BoxGeometry(cL - 0.008, cH - 0.006, cW - 0.008), mat);
+            box.position.set(
+              (ix - 1) * cL,
+              0.15 + layer * 0.30 + cH / 2,
+              (iz - 0.5) * cW
+            );
+            box.castShadow = true;
+            box.receiveShadow = true;
+            g.add(box);
+          }
+        }
+      }
+
+      // Slightly glossy translucent stretch wrap enveloping the 1.20 m carton stack
+      const wrap = new THREE.Mesh(new THREE.BoxGeometry(1.16, 1.18, 0.94), matWrap);
+      wrap.position.set(0, 0.15 + 0.60, 0);
+      g.add(wrap);
+
+      return g;
+    }
+
+    // 3 timber pallets staged in the yellow-taped staging lane at X = -18.50
+    const stagingPallets = [
+      { z: -3.65, mesh: createPalletLoad(0) },
+      { z: -2.25, mesh: createPalletLoad(1) },
+      { z: OUTBOUND_Z, mesh: createPalletLoad(2) }, // Active pickup slot
+    ];
+    for (const sp of stagingPallets) {
+      sp.mesh.position.set(STAGING_X, 0, sp.z);
+      scene.add(sp.mesh);
+    }
+
+    // Pallet sitting on the check infeed rollers after a drop
+    const infeedPallet = createPalletLoad(3);
+    infeedPallet.position.set(INFEED_X_START + 1.5, INFEED_Y, OUTBOUND_Z);
+    scene.add(infeedPallet);
+
+    // -------------------------------------------------------------------------
+    // 8. COUNTERBALANCED AMR FORKLIFT BUILDER (3 IDENTICAL ROBOTS)
+    //    Local +X = front (travel direction), Local -X = mast & trailing forks
+    // -------------------------------------------------------------------------
+    function createAmrForklift(index) {
+      const root = new THREE.Group();
+
+      // Main chassis body: 1.90 m long (X: -0.95..+0.95), 1.00 m wide (Z: -0.50..+0.50)
+      const lowerSkirt = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.36, 0.98), matDarkSteel);
+      lowerSkirt.position.set(0, 0.24, 0);
+      lowerSkirt.castShadow = true;
+      lowerSkirt.receiveShadow = true;
+      root.add(lowerSkirt);
+
+      const upperBody = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.62, 1.00), matFrame);
+      upperBody.position.set(0, 0.73, 0);
+      upperBody.castShadow = true;
+      upperBody.receiveShadow = true;
+      root.add(upperBody);
+
+      // Sloped autonomous counterweight cowling on top (no seat, no steering wheel)
+      const topDeck = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.16, 0.92), matFrame);
+      topDeck.position.set(0.14, 1.12, 0);
+      topDeck.castShadow = true;
+      root.add(topDeck);
+
+      // Safety-orange stripes along both sides & front nose
+      for (const side of [-1, 1]) {
+        const sideStripe = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.09, 0.02), matOrange);
+        sideStripe.position.set(0, 0.56, side * 0.505);
+        root.add(sideStripe);
+      }
+      const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.10, 0.96), matOrange);
+      frontBumper.position.set(0.96, 0.42, 0);
+      root.add(frontBumper);
+
+      // Low front obstacle safety laser scanner at +X nose
+      const frontScanner = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.10, 16), matLidarLens);
+      frontScanner.position.set(0.94, 0.24, 0);
+      root.add(frontScanner);
+
+      // Top sensor mast + 360° Lidar puck on top
+      const lidarPost = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.22, 14), matDarkSteel);
+      lidarPost.position.set(0.45, 1.31, 0);
+      root.add(lidarPost);
+
+      const lidarBase = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.09, 0.04, 18), matSteel);
+      lidarBase.position.set(0.45, 1.44, 0);
+      root.add(lidarBase);
+
+      const lidarPuck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.09, 18), matLidarLens);
+      lidarPuck.position.set(0.45, 1.50, 0);
+      root.add(lidarPuck);
+
+      const lidarCap = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.02, 18), matSteel);
+      lidarCap.position.set(0.45, 1.55, 0);
+      root.add(lidarCap);
+
+      // Blue & green status light strips on top corners
+      const statusBlueMat = new THREE.MeshStandardMaterial({
+        color: 0x3B82F6,
+        roughness: 0.30,
+        emissive: 0x3B82F6,
+        emissiveIntensity: 0.9,
+      });
+      const statusGreenMat = new THREE.MeshStandardMaterial({
+        color: 0x1FB37A,
+        roughness: 0.30,
+        emissive: 0x1FB37A,
+        emissiveIntensity: 0.9,
+      });
+
+      for (const side of [-1, 1]) {
+        const blueBar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.045, 0.045), statusBlueMat);
+        blueBar.position.set(0.76, 1.18, side * 0.44);
+        root.add(blueBar);
+
+        const greenBar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.045, 0.045), statusGreenMat);
+        greenBar.position.set(0.44, 1.18, side * 0.44);
+        root.add(greenBar);
+      }
+
+      // 4 Solid industrial wheels
+      const wheelGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.14, 18);
+      wheelGeo.rotateX(Math.PI / 2);
+      const hubGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.15, 12);
+      hubGeo.rotateX(Math.PI / 2);
+      for (const wx of [-0.62, 0.66]) {
+        for (const wz of [-0.46, 0.46]) {
+          const tire = new THREE.Mesh(wheelGeo, matRubber);
+          tire.position.set(wx, 0.18, wz);
+          tire.castShadow = true;
+          root.add(tire);
+
+          const hub = new THREE.Mesh(hubGeo, matSteel);
+          hub.position.set(wx, 0.18, wz);
+          root.add(hub);
+        }
+      }
+
+      // 2.20 m Vertical Mast at trailing end (X = -0.92 m)
+      for (const side of [-1, 1]) {
+        const upright = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.12, 0.09), matDarkSteel);
+        upright.position.set(-0.94, 0.08 + 1.06, side * 0.34);
+        upright.castShadow = true;
+        root.add(upright);
+      }
+      for (const cy of [0.22, 1.15, 2.14]) {
+        const cross = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.68), matDarkSteel);
+        cross.position.set(-0.94, cy, 0);
+        root.add(cross);
+      }
+      // Central hydraulic mast lift cylinder
+      const liftCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.95, 12), matSteel);
+      liftCyl.position.set(-0.94, 1.12, 0);
+      root.add(liftCyl);
+
+      // Moving Fork Carriage & Two 1.15 m Forks (local Y = fork top surface height)
+      const carriage = new THREE.Group();
+      carriage.position.set(0, 0.05, 0);
+      root.add(carriage);
+
+      const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.56, 0.84), matDarkSteel);
+      backrest.position.set(-1.00, 0.30, 0);
+      backrest.castShadow = true;
+      carriage.add(backrest);
+
+      for (const side of [-1, 1]) {
+        const forkShank = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.32, 0.10), matSteel);
+        forkShank.position.set(-1.02, 0.14, side * 0.26);
+        carriage.add(forkShank);
+
+        // 1.15 m horizontal fork tine extending from X = -1.00 to X = -2.15
+        const forkTine = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.038, 0.10), matSteel);
+        forkTine.position.set(-1.575, -0.019, side * 0.26);
+        forkTine.castShadow = true;
+        carriage.add(forkTine);
+      }
+
+      // Carried pallet load attached directly to carriage (visible when carrying)
+      const carriedPallet = createPalletLoad(index + 4);
+      carriedPallet.position.set(-1.55, -0.025, 0); // pallet bottom sits cleanly on fork tines
+      carriedPallet.visible = false;
+      carriage.add(carriedPallet);
+
+      scene.add(root);
+      return {
+        index,
+        root,
+        carriage,
+        carriedPallet,
+        statusBlueMat,
+        statusGreenMat,
+      };
+    }
+
+    const amrs = [createAmrForklift(0), createAmrForklift(1), createAmrForklift(2)];
+
+    // -------------------------------------------------------------------------
+    // 9. KINEMATICS: 150-SECOND LOOP (NO SIDEWAYS SLIDE, TURN ON THE SPOT)
+    // -------------------------------------------------------------------------
+    function smoothstep(a, b, x) {
+      const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    }
+
+    function lerpAngle(a0, a1, u) {
+      let diff = ((a1 - a0 + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      return a0 + diff * u;
+    }
+
+    // Travel profile from xStart to xEnd over duration T, slowing to a crawl across zebra crossing (X in -1.5..+1.5)
+    function buildCrossingTravelTable(xStart, xEnd, steps = 400) {
+      const xs = [];
+      const ts = [];
+      let totalTime = 0;
+      const dist = Math.abs(xEnd - xStart);
+      const dx = dist / steps;
+
+      for (let i = 0; i <= steps; i++) {
+        const frac = i / steps;
+        const x = xStart + (xEnd - xStart) * frac;
+        xs.push(x);
+        ts.push(totalTime);
+        if (i < steps) {
+          const midX = x + (xEnd - xStart) / (2 * steps);
+          // Smooth speed dip to 0.20 m/s over the zebra crossing (X = -1.6 .. +1.6)
+          const crossProximity = Math.exp(-Math.pow(midX / 1.45, 2));
+          let v = 0.90 - 0.70 * crossProximity;
+          // Gentle accel/decel ramps at ends of travel lane
+          const edgeRamp = Math.min(1.0, Math.min(frac, 1 - frac) / 0.06);
+          v *= (0.35 + 0.65 * edgeRamp);
+          totalTime += dx / v;
+        }
+      }
+      // Normalize table to [0..1] time
+      for (let i = 0; i <= steps; i++) ts[i] /= totalTime;
+      return { xs, ts };
+    }
+
+    const outboundTable = buildCrossingTravelTable(PICK_APPROACH_X, DROP_APPROACH_X);
+    const returnTable = buildCrossingTravelTable(DROP_APPROACH_X, PICK_APPROACH_X);
+
+    function sampleTravelTable(table, u) {
+      const clamped = Math.max(0, Math.min(1, u));
+      const ts = table.ts;
+      const xs = table.xs;
+      let lo = 0;
+      let hi = ts.length - 1;
+      while (lo < hi - 1) {
+        const mid = (lo + hi) >> 1;
+        if (ts[mid] <= clamped) lo = mid;
+        else hi = mid;
+      }
+      const span = Math.max(1e-6, ts[hi] - ts[lo]);
+      const f = (clamped - ts[lo]) / span;
+      return xs[lo] + (xs[hi] - xs[lo]) * f;
+    }
+
+    // Evaluate exact AMR pose { x, z, yaw, forkY, carrying, dropProgress } for cycle time t in [0, 150)
+    // Convention: yaw = 0 faces +X; yaw = -PI/2 faces +Z; yaw = +PI/2 faces -Z; yaw = PI faces -X.
+    function evaluateAmrLoop(t) {
+      const ct = ((t % CYCLE_DURATION) + CYCLE_DURATION) % CYCLE_DURATION;
+
+      // --- PHASE 1: PICK (0..30 s) ---
+      if (ct < 30.0) {
+        if (ct < 2.0) {
+          // Turn 90 deg on the spot from -X (PI) to -Z (+PI/2)
+          const u = smoothstep(0.0, 2.0, ct);
+          return { x: PICK_APPROACH_X, z: RETURN_Z, yaw: lerpAngle(Math.PI, Math.PI / 2, u), forkY: 0.05, carrying: false, pickActive: false, dropActive: false };
+        }
+        if (ct < 5.0) {
+          // Drive straight along -Z from RETURN_Z to OUTBOUND_Z
+          const u = smoothstep(2.0, 5.0, ct);
+          return { x: PICK_APPROACH_X, z: THREE.MathUtils.lerp(RETURN_Z, OUTBOUND_Z, u), yaw: Math.PI / 2, forkY: 0.05, carrying: false, pickActive: false, dropActive: false };
+        }
+        if (ct < 7.0) {
+          // Turn 90 deg on the spot from -Z (+PI/2) to +X (0) so forks point -X toward staging lane
+          const u = smoothstep(5.0, 7.0, ct);
+          return { x: PICK_APPROACH_X, z: OUTBOUND_Z, yaw: lerpAngle(Math.PI / 2, 0.0, u), forkY: 0.05, carrying: false, pickActive: false, dropActive: false };
+        }
+        if (ct < 14.0) {
+          // Reverse (-X) into staging pallet
+          const u = smoothstep(7.0, 14.0, ct);
+          return { x: THREE.MathUtils.lerp(PICK_APPROACH_X, PICK_DOCK_X, u), z: OUTBOUND_Z, yaw: 0.0, forkY: 0.05, carrying: false, pickActive: false, dropActive: false };
+        }
+        if (ct < 21.0) {
+          // Lift pallet 0.10 m (forkY 0.05 -> 0.15)
+          const u = smoothstep(14.0, 21.0, ct);
+          return { x: PICK_DOCK_X, z: OUTBOUND_Z, yaw: 0.0, forkY: 0.05 + 0.10 * u, carrying: true, pickActive: true, dropActive: false };
+        }
+        // Drive forward (+X) out of staging lane to PICK_APPROACH_X
+        const u = smoothstep(21.0, 30.0, ct);
+        return { x: THREE.MathUtils.lerp(PICK_DOCK_X, PICK_APPROACH_X, u), z: OUTBOUND_Z, yaw: 0.0, forkY: 0.15, carrying: true, pickActive: false, dropActive: false };
+      }
+
+      // --- PHASE 2: OUTBOUND LOADED TRAVEL (30..75 s) ---
+      if (ct < 75.0) {
+        const u = (ct - 30.0) / 45.0;
+        const x = sampleTravelTable(outboundTable, u);
+        return { x, z: OUTBOUND_Z, yaw: 0.0, forkY: 0.15, carrying: true, pickActive: false, dropActive: false };
+      }
+
+      // --- PHASE 3: DROP AT CHECK INFEED (75..105 s) ---
+      if (ct < 105.0) {
+        if (ct < 81.0) {
+          // Turn 180 deg on the spot from +X (0) to -X (PI) so forks point +X toward rollers; raise forks to 0.56 m
+          const u = smoothstep(75.0, 81.0, ct);
+          return { x: DROP_APPROACH_X, z: OUTBOUND_Z, yaw: u * Math.PI, forkY: THREE.MathUtils.lerp(0.15, 0.56, u), carrying: true, pickActive: false, dropActive: false };
+        }
+        if (ct < 88.0) {
+          // Reverse (+X) to position pallet over the 0.50 m check infeed rollers
+          const u = smoothstep(81.0, 88.0, ct);
+          return { x: THREE.MathUtils.lerp(DROP_APPROACH_X, DROP_DOCK_X, u), z: OUTBOUND_Z, yaw: Math.PI, forkY: 0.56, carrying: true, pickActive: false, dropActive: false };
+        }
+        if (ct < 93.0) {
+          // Lower forks 0.56 -> 0.48 m so pallet rests on 0.50 m rollers
+          const u = smoothstep(88.0, 93.0, ct);
+          const forkY = THREE.MathUtils.lerp(0.56, 0.48, u);
+          return { x: DROP_DOCK_X, z: OUTBOUND_Z, yaw: Math.PI, forkY, carrying: u < 0.72, pickActive: false, dropActive: u >= 0.72, dropAge: Math.max(0, ct - 91.6) };
+        }
+        if (ct < 99.0) {
+          // Drive forward (-X) out of pallet while lowering forks to 0.05 m
+          const u = smoothstep(93.0, 99.0, ct);
+          return { x: THREE.MathUtils.lerp(DROP_DOCK_X, DROP_APPROACH_X, u), z: OUTBOUND_Z, yaw: Math.PI, forkY: THREE.MathUtils.lerp(0.48, 0.05, u), carrying: false, pickActive: false, dropActive: true, dropAge: ct - 91.6 };
+        }
+        if (ct < 101.0) {
+          // Turn 90 deg on the spot from -X (PI) to +Z (-PI/2)
+          const u = smoothstep(99.0, 101.0, ct);
+          return { x: DROP_APPROACH_X, z: OUTBOUND_Z, yaw: lerpAngle(Math.PI, -Math.PI / 2, u), forkY: 0.05, carrying: false, pickActive: false, dropActive: true, dropAge: ct - 91.6 };
+        }
+        if (ct < 103.5) {
+          // Drive straight along +Z to RETURN_Z
+          const u = smoothstep(101.0, 103.5, ct);
+          return { x: DROP_APPROACH_X, z: THREE.MathUtils.lerp(OUTBOUND_Z, RETURN_Z, u), yaw: -Math.PI / 2, forkY: 0.05, carrying: false, pickActive: false, dropActive: true, dropAge: ct - 91.6 };
+        }
+        // Turn 90 deg on the spot from +Z (-PI/2) to -X (PI)
+        const u = smoothstep(103.5, 105.0, ct);
+        return { x: DROP_APPROACH_X, z: RETURN_Z, yaw: lerpAngle(-Math.PI / 2, Math.PI, u), forkY: 0.05, carrying: false, pickActive: false, dropActive: true, dropAge: ct - 91.6 };
+      }
+
+      // --- PHASE 4: RETURN EMPTY TRAVEL (105..150 s) ---
+      const u = (ct - 105.0) / 45.0;
+      const x = sampleTravelTable(returnTable, u);
+      return { x, z: RETURN_Z, yaw: Math.PI, forkY: 0.05, carrying: false, pickActive: false, dropActive: false };
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. STATE & SYNCHRONIZED SCENE UPDATE
+    // -------------------------------------------------------------------------
+    const state = {
+      playing: true,
+      speed: 4.0,          // 4x by default as requested
+      simTime: 36.0,       // Start with AMR 1 visibly driving loaded down the lane
+      stepStopAt: null,
+      labelsOn: true,
+      workingRobots: 2,    // 1, 2, or 3 (rest on charger)
+    };
+
+    const amr1Anchor = new THREE.Vector3();
+
+    function updateScene(t) {
+      const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.2));
+      const activeCount = state.workingRobots;
+      let anyPickingNow = false;
+      let latestDropAge = null;
+
+      // Reset charger LEDs
+      for (let b = 0; b < chargerLedMats.length; b++) {
+        chargerLedMats[b].emissiveIntensity = 0.15;
+      }
+
+      let chargerBayIdx = 0;
+
+      for (let i = 0; i < amrs.length; i++) {
+        const amr = amrs[i];
+        const isWorking = i < activeCount;
+
+        if (isWorking) {
+          // Evenly phase working robots so they are always far apart (> 10 m, never within 0.5 m)
+          const phaseOffset = (i * CYCLE_DURATION) / activeCount;
+          const pose = evaluateAmrLoop(t + phaseOffset);
+
+          amr.root.position.set(pose.x, 0, pose.z);
+          amr.root.rotation.set(0, pose.yaw, 0);
+          amr.carriage.position.y = pose.forkY;
+          amr.carriedPallet.visible = pose.carrying;
+
+          // Active robot status lights: bright blue + steady green
+          amr.statusBlueMat.emissiveIntensity = 1.0;
+          amr.statusGreenMat.emissiveIntensity = 0.7;
+
+          if (pose.pickActive) anyPickingNow = true;
+          if (pose.dropActive && (latestDropAge === null || pose.dropAge < latestDropAge)) {
+            latestDropAge = pose.dropAge;
+          }
+        } else {
+          // Docked on charger bay (front +X facing +Z away from wall, back -X/contacts on charger)
+          const bx = CHARGER_BAYS_X[chargerBayIdx];
+          amr.root.position.set(bx, 0, CHARGER_WALL_Z + 1.45);
+          amr.root.rotation.set(0, -Math.PI / 2, 0); // faces +Z out of charger bay
+          amr.carriage.position.y = 0.05;
+          amr.carriedPallet.visible = false;
+
+          // Status light pulsing green on charger
+          amr.statusBlueMat.emissiveIntensity = 0.05;
+          amr.statusGreenMat.emissiveIntensity = 1.5 * pulse;
+          chargerLedMats[chargerBayIdx].emissiveIntensity = 1.4 * pulse;
+          chargerBayIdx++;
+        }
+      }
+
+      // Track AMR 1 for the "AMR (driverless forklift)" label
+      amr1Anchor.set(amrs[0].root.position.x, 1.85, amrs[0].root.position.z);
+
+      // Hide the active staging slot pallet briefly while an AMR is lifting it out
+      stagingPallets[2].mesh.visible = !anyPickingNow;
+
+      // Animate dropped pallet rolling smoothly down the check infeed rollers
+      if (latestDropAge !== null) {
+        infeedPallet.visible = true;
+        const rollDist = Math.min(1.10, latestDropAge * 0.22);
+        infeedPallet.position.set(INFEED_X_START + 0.70 + rollDist, INFEED_Y, OUTBOUND_Z);
+      } else {
+        infeedPallet.visible = true;
+        infeedPallet.position.set(INFEED_X_START + 1.80, INFEED_Y, OUTBOUND_Z);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. 3D LABELS (7 REQUIRED, NON-OVERLAPPING)
+    // -------------------------------------------------------------------------
+    const labelsSvg = document.getElementById('labels-svg');
+    const labelsContainer = document.getElementById('labels-container');
+
+    const labelDefs = [
+      { id: 'amr',      text: 'AMR (driverless forklift)', anchor: amr1Anchor, offsetY: -50 },
+      { id: 'staging',  text: 'Staging lane',              anchor: new THREE.Vector3(STAGING_X, 1.45, -2.2), offsetY: -48 },
+      { id: 'lanes',    text: 'AMR lanes',                 anchor: new THREE.Vector3(-7.5, 0.08, 0.0), offsetY: 42 },
+      { id: 'walkway',  text: 'Walkway',                   anchor: new THREE.Vector3(-7.5, 0.08, 2.35), offsetY: 54 },
+      { id: 'crossing', text: 'Crossing',                  anchor: new THREE.Vector3(0.0, 0.08, 0.0), offsetY: -44 },
+      { id: 'infeed',   text: 'Check infeed',              anchor: new THREE.Vector3(infeedMidX, 1.05, OUTBOUND_Z), offsetY: -50 },
+      { id: 'charger',  text: 'Charger',                   anchor: new THREE.Vector3(CHARGER_BAYS_X[0], 1.75, CHARGER_WALL_Z + 0.2), offsetY: -44 },
+    ];
+
+    const labelEls = labelDefs.map((def) => {
+      const el = document.createElement('div');
+      el.className = 'scene-label';
+      el.textContent = def.text;
+      labelsContainer.appendChild(el);
+
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('stroke', '#8A939C');
+      line.setAttribute('stroke-width', '1.2');
+      labelsSvg.appendChild(line);
+
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('r', '3');
+      dot.setAttribute('fill', '#1F2933');
+      labelsSvg.appendChild(dot);
+
+      return { def, el, line, dot, sx: 0, sy: 0, lx: 0, ly: 0, w: 100, h: 24 };
+    });
+
+    const _proj = new THREE.Vector3();
+    function updateLabels() {
+      if (!state.labelsOn) {
+        labelsSvg.style.display = 'none';
+        labelsContainer.style.display = 'none';
+        return;
+      }
+      labelsSvg.style.display = 'block';
+      labelsContainer.style.display = 'block';
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const panelRect = document.getElementById('control-panel').getBoundingClientRect();
+
+      const active = [];
+      for (const item of labelEls) {
+        _proj.copy(item.def.anchor).project(camera);
+        if (_proj.z > 1.0) {
+          item.el.style.transform = 'translate3d(-9999px, -9999px, 0)';
+          item.line.setAttribute('visibility', 'hidden');
+          item.dot.setAttribute('visibility', 'hidden');
+          continue;
+        }
+        item.sx = (_proj.x * 0.5 + 0.5) * w;
+        item.sy = (-_proj.y * 0.5 + 0.5) * h;
+        item.w = item.el.offsetWidth || 110;
+        item.h = item.el.offsetHeight || 24;
+        item.lx = Math.max(panelRect.right + 12, Math.min(w - item.w - 12, item.sx - item.w / 2));
+        item.ly = Math.max(12, Math.min(h - item.h - 44, item.sy + item.def.offsetY));
+        active.push(item);
+      }
+
+      // Iterative separation so labels never overlap each other
+      const pad = 6;
+      for (let pass = 0; pass < 8; pass++) {
+        for (let i = 0; i < active.length; i++) {
+          for (let j = i + 1; j < active.length; j++) {
+            const a = active[i];
+            const b = active[j];
+            const overlapX = a.lx < b.lx + b.w + pad && a.lx + a.w + pad > b.lx;
+            const overlapY = a.ly < b.ly + b.h + pad && a.ly + a.h + pad > b.ly;
+            if (overlapX && overlapY) {
+              const push = (a.h + pad - Math.abs(a.ly - b.ly)) * 0.55;
+              if (a.ly <= b.ly) {
+                a.ly = Math.max(12, a.ly - push);
+                b.ly = Math.min(h - b.h - 44, b.ly + push);
+              } else {
+                b.ly = Math.max(12, b.ly - push);
+                a.ly = Math.min(h - a.h - 44, a.ly + push);
+              }
+            }
+          }
+        }
+      }
+
+      for (const item of active) {
+        item.el.style.transform = `translate3d(${item.lx.toFixed(1)}px, ${item.ly.toFixed(1)}px, 0)`;
+        const cx = item.lx + item.w / 2;
+        const cy = item.ly + (item.sy > item.ly + item.h / 2 ? item.h : 0);
+        item.line.setAttribute('x1', item.sx.toFixed(1));
+        item.line.setAttribute('y1', item.sy.toFixed(1));
+        item.line.setAttribute('x2', cx.toFixed(1));
+        item.line.setAttribute('y2', cy.toFixed(1));
+        item.line.setAttribute('visibility', 'visible');
+
+        item.dot.setAttribute('cx', item.sx.toFixed(1));
+        item.dot.setAttribute('cy', item.sy.toFixed(1));
+        item.dot.setAttribute('visibility', 'visible');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. UI CONTROLS
+    // -------------------------------------------------------------------------
+    const elReadout = document.getElementById('cycle-readout');
+    const btnPlay = document.getElementById('btn-play');
+    const btnStep = document.getElementById('btn-step');
+    const btnReset = document.getElementById('btn-reset');
+    const btnLabels = document.getElementById('btn-labels');
+    const valRobots = document.getElementById('val-robots');
+    const speedBtns = document.querySelectorAll('.speed-btn');
+    const robotBtns = document.querySelectorAll('.robot-btn');
+
+    function syncUI() {
+      btnPlay.textContent = state.playing ? 'Pause' : 'Play';
+      btnPlay.classList.toggle('active', state.playing);
+
+      btnLabels.textContent = state.labelsOn ? 'On' : 'Off';
+      btnLabels.classList.toggle('on', state.labelsOn);
+
+      speedBtns.forEach((b) => {
+        b.classList.toggle('active', parseFloat(b.dataset.speed) === state.speed);
+      });
+
+      robotBtns.forEach((b) => {
+        b.classList.toggle('active', parseInt(b.dataset.robots, 10) === state.workingRobots);
+      });
+
+      const chargingCount = 3 - state.workingRobots;
+      valRobots.textContent = `${state.workingRobots} active · ${chargingCount} charging`;
+    }
+
+    btnPlay.addEventListener('click', () => {
+      state.playing = !state.playing;
+      state.stepStopAt = null;
+      syncUI();
+    });
+
+    btnStep.addEventListener('click', () => {
+      state.playing = true;
+      state.stepStopAt = state.simTime + CYCLE_DURATION;
+      syncUI();
+    });
+
+    btnReset.addEventListener('click', () => {
+      camera.position.copy(DEFAULT_CAM_POS);
+      controls.target.copy(DEFAULT_CAM_TARGET);
+      controls.update();
+    });
+
+    speedBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.speed = parseFloat(btn.dataset.speed);
+        syncUI();
+      });
+    });
+
+    robotBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.workingRobots = parseInt(btn.dataset.robots, 10);
+        syncUI();
+        updateScene(state.simTime);
+      });
+    });
+
+    btnLabels.addEventListener('click', () => {
+      state.labelsOn = !state.labelsOn;
+      syncUI();
+    });
+
+    // -------------------------------------------------------------------------
+    // 13. RESIZE & MAIN ANIMATION LOOP
+    // -------------------------------------------------------------------------
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state.playing) {
+        state.simTime += dt * state.speed;
+        if (state.stepStopAt !== null && state.simTime >= state.stepStopAt) {
+          state.simTime = state.stepStopAt;
+          state.playing = false;
+          state.stepStopAt = null;
+          syncUI();
+        }
+        updateScene(state.simTime);
+        const loopSec = ((state.simTime % CYCLE_DURATION) + CYCLE_DURATION) % CYCLE_DURATION;
+        elReadout.textContent = `${loopSec.toFixed(0)} / ${CYCLE_DURATION} s`;
+      }
+
+      // Clamp camera & OrbitControls target above floor
+      if (controls.target.y < 0.4) controls.target.y = 0.4;
+      if (camera.position.y < 0.5) camera.position.y = 0.5;
+      controls.update();
+
+      renderer.render(scene, camera);
+      updateLabels();
+    }
+
+    window.onload = function () {
+      syncUI();
+      updateScene(state.simTime);
+      const loopSec = ((state.simTime % CYCLE_DURATION) + CYCLE_DURATION) % CYCLE_DURATION;
+      elReadout.textContent = `${loopSec.toFixed(0)} / ${CYCLE_DURATION} s`;
+      lastTime = performance.now();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
